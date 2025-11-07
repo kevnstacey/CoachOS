@@ -136,6 +136,8 @@ export const insertGoalSchema = createInsertSchema(goals).omit({
 export const insertCheckInSchema = createInsertSchema(checkIns).omit({
   id: true,
   createdAt: true,
+  clientId: true,
+  coachId: true,
 });
 
 export const insertMessageSchema = createInsertSchema(messages).omit({
