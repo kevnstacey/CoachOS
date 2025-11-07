@@ -1,0 +1,92 @@
+Project Goal:
+Build "CoachOS," a cloud-based, all-in-one operating system for professional coaches. This multi-tenant SaaS platform must provide a dual-interface system: a comprehensive management dashboard for coaches and a streamlined, supportive engagement portal for their clients. The core of the platform is its deep integration with the Google Gemini API to provide intelligent insights, automate administrative tasks, and personalize the coaching experience.
+1. Core Personas
+Coach: The primary user and paying customer. They need tools to manage their entire client roster, create and assign content, track progress, prepare for sessions, and handle administrative tasks efficiently.
+Client: The end-user of the coach's service. They need a simple, engaging, and secure portal to interact with their coach, track their goals, access resources, and use the AI companion for self-reflection and support.
+2. System Architecture (Production Grade)
+Frontend:
+Framework: Next.js (for performance, SEO, SSR, and API routes).
+Language: TypeScript.
+Styling: Tailwind CSS with a component library like Shadcn/UI or Radix UI for accessibility and structure.
+State Management: Use React Query or SWR for server state management (caching, re-fetching). Use Zustand or Jotai for minimal global client state.
+Data Visualization: Use a library like Recharts or D3.js for the analytics dashboards.
+Backend:
+Framework: NestJS (for a structured, scalable, and modular architecture).
+Language: TypeScript.
+API: RESTful API. Design endpoints logically around resources (e.g., /clients, /sessions, /goals). Implement versioning (e.g., /api/v1/...).
+Real-time: Use WebSockets (via NestJS gateways with Socket.IO) for the live session view, real-time chat/messaging, and notifications.
+Database:
+Primary DB: PostgreSQL (for its relational integrity, JSONB support, and robustness).
+ORM: Prisma or TypeORM for type-safe database access.
+Schema: Design a multi-tenant schema where every key table (e.g., clients, goals, sessions) has a coachId foreign key to ensure strict data isolation.
+Authentication & Authorization:
+Provider: Implement a third-party service like Auth0, Clerk, or Firebase Authentication.
+Strategy: Use JWT-based authentication.
+Roles: Implement Role-Based Access Control (RBAC). A Coach role can access/modify data associated with their coachId. A Client role can only access their own data.
+Deployment & Infrastructure:
+Platform: Deploy on a major cloud provider (GCP, Vercel for frontend, AWS).
+Hosting: Vercel for the Next.js frontend, a containerized service (like Google Cloud Run or AWS Fargate) for the NestJS backend.
+Database Hosting: Use a managed database service (e.g., Supabase, Neon, or AWS RDS).
+File Storage: Use a secure cloud storage solution (Google Cloud Storage or AWS S3) for all file uploads (coach's knowledge base, client attachments).
+CI/CD: Set up a CI/CD pipeline (e.g., using GitHub Actions) for automated testing and deployment.
+3. Key Modules & Features (Functional Breakdown)
+A. Onboarding & User Management
+Coach Onboarding:
+Multi-step wizard for sign-up (email/pass, social logins).
+Collects profile info (name, title).
+Sets up branding (app name, color theme).
+Configures initial AI persona.
+Integrates with a payment provider (Stripe) to select a subscription plan.
+Client Onboarding:
+Coaches send a unique, secure invitation link to clients.
+Clients create their account, linking them to the correct coach.
+A simple welcome tour explains the client portal features.
+B. Coach Hub (The Coach's Dashboard)
+Client Roster: A list of all clients, showing their name, photo, and key stats like last activity/check-in date. Searchable and filterable.
+Client Detail View (Main Workspace):
+A tabbed interface for the selected client.
+Session Prep: Proactive AI insights (goal momentum, recent check-in themes), and an on-demand AI briefing generator.
+Live Session: A real-time view with an embedded video client (e.g., Zoom SDK), live notes, and access to the client's goals/briefing.
+Strategy Session: An AI-powered tool for analyzing specific client challenges, assessing severity, and suggesting action plans.
+Knowledge Base: A CMS for the coach to create, edit, and manage their own articles, frameworks, and resources. They can also use AI to generate new articles.
+Exercises: A library of built-in and custom-created guided exercises. AI can be used to generate new exercises.
+Assignments: A composer to send messages and attach resources/exercises to the client. AI assistance for drafting messages.
+AI Settings: Per-client AI configuration (context, topics to promote/avoid) and coach-wide settings for grounding the AI in their private methodology.
+Analytics & Data: Visual dashboards of the client's historical progress.
+C. Client Portal (The Client's App)
+Navigation: A simple, clean sidebar/tab bar.
+Dashboard: A "gamified" view showing check-in streaks, goal progress rings, completed goals, and a visual history of recent mood/focus.
+Goals: A view to set and track goals. Includes predefined suggestions and AI-generated ideas. Allows setting due dates, which should sync with their external calendar via OAuth (Google Calendar, etc.).
+Success Plan: A digital version of a safety/success plan where clients can document their strategies, support contacts, and potential obstacles.
+Coach Messages: An inbox for receiving assignments and messages from their coach.
+Resources: A library of curated resources and articles shared by the coach.
+D. Core AI & Communication Features
+AI Command Bar (Chat Window):
+A persistent, expandable chat interface available in both coach and client views.
+Client View: Functions as an AI companion for self-reflection. Uses CHAT_TOOLS to perform actions like logging check-ins, adding goals, and starting guided exercises. Must be grounded in the coach's methodology and per-client instructions.
+Coach View: Functions as an expert assistant. Helps the coach quickly find information, draft messages, or perform actions related to the selected client.
+Voice Interaction:
+Full implementation of the Gemini Live API for real-time, low-latency voice conversations.
+Includes live transcription for both user input and model output.
+The model's audio output must be played back smoothly in the browser.
+Real-time Messaging & Notifications:
+Replace all localStorage-based messaging with a real-time WebSocket implementation.
+Implement a notification service (email, push notifications) to alert clients of new assignments and coaches of new client activity.
+E. Data & Analytics
+Coach Analytics Dashboard: A practice-wide view showing aggregate data: total clients, engagement trends, overall mood distribution, and goal completion rates across the entire roster.
+AI Weekly Review: An AI-powered feature that analyzes all client activity from the past week and categorizes them (e.g., "Thriving," "Stuck") with templated messages for the coach to send, increasing engagement efficiency.
+Data Portability: Implement secure data import/export functionality (JSON, CSV).
+4. AI Integration Details (Gemini API)
+For each feature, implement the Gemini API calls as described in the demo, but connected to the production backend and database.
+System Instructions: All system instructions must be dynamically generated on the backend, pulling the coach's profile, AI persona, private knowledge source, and client-specific instructions from the database.
+Tool Calling: All AI tool functions (log_checkin, add_goal, etc.) must trigger corresponding backend API calls that modify the database. The results of these API calls are then returned to the model.
+JSON Mode & Schemas: Use JSON mode with strict schemas for all features that require structured output (Session Prep, Strategy Session, Note Processing, etc.) to ensure reliable parsing and data handling.
+Error Handling: Implement robust error handling for API calls, including graceful retries with exponential backoff for rate limit errors (429).
+API Key Management: All Gemini API keys must be stored securely on the backend in a secret manager (e.g., Google Secret Manager, AWS Secrets Manager) and never exposed to the client-side.
+5. Non-Functional Requirements
+Security: Adhere to OWASP Top 10. All data must be encrypted in transit (TLS) and at rest. Implement strict input validation and parameterized queries to prevent injection attacks.
+Performance: The application must be fast and responsive. Optimize database queries with proper indexing. Use frontend code splitting and image optimization.
+Scalability: The architecture must be designed to handle a growing number of coaches and clients without degradation in performance.
+Accessibility: Ensure the UI is fully accessible (WCAG 2.1 AA compliance), with proper ARIA attributes, keyboard navigation, and screen reader support.
+Responsiveness: The entire application must be fully responsive and provide a seamless experience on all devices, from mobile phones to desktops.
+Testing: Implement a comprehensive testing strategy: unit tests (Jest, Vitest), integration tests, and end-to-end tests (Cypress, Playwright).
