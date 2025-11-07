@@ -115,6 +115,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/coach/goals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const validatedData = insertGoalSchema.parse(req.body);
+      
+      const client = await storage.getClientById(validatedData.clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized: Client does not belong to this coach" });
+      }
+
+      const goal = await storage.createGoal({
+        ...validatedData,
+        coachId: coach.id,
+      });
+
+      res.json(goal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid goal data", errors: error.errors });
+      }
+      console.error("Error creating goal:", error);
+      res.status(500).json({ message: "Failed to create goal" });
+    }
+  });
+
   app.get('/api/coach/clients/:clientId/timeline', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
