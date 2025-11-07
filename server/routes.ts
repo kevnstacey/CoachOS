@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { z } from "zod";
 import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema } from "@shared/schema";
 import { generateAIResponse, streamAIResponse } from "./ai";
+import { setupWebSocket } from "./websocket";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -626,18 +627,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertMessageSchema.parse(req.body);
       
       let coachId: string;
+      let isValidRecipient = false;
+
       if (user.role === 'coach') {
         const coach = await storage.getCoach(userId);
         if (!coach) {
           return res.status(403).json({ message: "Coach profile not found" });
         }
         coachId = coach.id;
+
+        const recipientClient = await storage.getClient(validatedData.recipientId);
+        if (recipientClient && recipientClient.coachId === coachId) {
+          isValidRecipient = true;
+        }
       } else {
         const client = await storage.getClient(userId);
         if (!client) {
           return res.status(403).json({ message: "Client profile not found" });
         }
         coachId = client.coachId;
+
+        const recipientCoach = await storage.getCoach(validatedData.recipientId);
+        if (recipientCoach && recipientCoach.id === coachId) {
+          isValidRecipient = true;
+        }
+      }
+
+      if (!isValidRecipient) {
+        return res.status(403).json({ message: "Invalid recipient - not part of your coaching relationship" });
       }
 
       const message = await storage.createMessage({
@@ -673,5 +690,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+  setupWebSocket(httpServer);
   return httpServer;
 }

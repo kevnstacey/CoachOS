@@ -17,7 +17,11 @@ const getOidcConfig = memoize(
   { maxAge: 3600 * 1000 }
 );
 
+let sessionMiddleware: ReturnType<typeof session>;
+
 export function getSession() {
+  if (sessionMiddleware) return sessionMiddleware;
+  
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
@@ -26,7 +30,7 @@ export function getSession() {
     ttl: sessionTtl,
     tableName: "sessions",
   });
-  return session({
+  sessionMiddleware = session({
     secret: process.env.SESSION_SECRET!,
     store: sessionStore,
     resave: false,
@@ -37,6 +41,7 @@ export function getSession() {
       maxAge: sessionTtl,
     },
   });
+  return sessionMiddleware;
 }
 
 function updateUserSession(

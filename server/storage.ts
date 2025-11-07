@@ -28,7 +28,7 @@ import {
   type Exercise,
   type InsertExercise,
 } from "@shared/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, or, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -208,25 +208,79 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMessages(userId: string): Promise<Message[]> {
+    const user = await this.getUser(userId);
+    if (!user) return [];
+
+    let coachId: string;
+    if (user.role === 'coach') {
+      const coach = await this.getCoach(userId);
+      if (!coach) return [];
+      coachId = coach.id;
+    } else {
+      const client = await this.getClient(userId);
+      if (!client) return [];
+      coachId = client.coachId;
+    }
+
     return await db
       .select()
       .from(messages)
       .where(
         and(
-          eq(messages.recipientId, userId)
+          eq(messages.coachId, coachId),
+          or(
+            eq(messages.senderId, userId),
+            eq(messages.recipientId, userId)
+          )
         )
       )
       .orderBy(desc(messages.createdAt));
   }
 
   async getConversation(userId1: string, userId2: string): Promise<Message[]> {
+    const user1 = await this.getUser(userId1);
+    const user2 = await this.getUser(userId2);
+    if (!user1 || !user2) return [];
+
+    let coachId1: string | null = null;
+    let coachId2: string | null = null;
+
+    if (user1.role === 'coach') {
+      const coach = await this.getCoach(userId1);
+      coachId1 = coach?.id || null;
+    } else {
+      const client = await this.getClient(userId1);
+      coachId1 = client?.coachId || null;
+    }
+
+    if (user2.role === 'coach') {
+      const coach = await this.getCoach(userId2);
+      coachId2 = coach?.id || null;
+    } else {
+      const client = await this.getClient(userId2);
+      coachId2 = client?.coachId || null;
+    }
+
+    if (!coachId1 || !coachId2 || coachId1 !== coachId2) {
+      return [];
+    }
+
     return await db
       .select()
       .from(messages)
       .where(
         and(
-          eq(messages.senderId, userId1),
-          eq(messages.recipientId, userId2)
+          eq(messages.coachId, coachId1),
+          or(
+            and(
+              eq(messages.senderId, userId1),
+              eq(messages.recipientId, userId2)
+            ),
+            and(
+              eq(messages.senderId, userId2),
+              eq(messages.recipientId, userId1)
+            )
+          )
         )
       )
       .orderBy(desc(messages.createdAt));
@@ -257,7 +311,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createAiConversation(conversationData: InsertAiConversation): Promise<AiConversation> {
-    const [conversation] = await db.insert(aiConversations).values(conversationData).returning();
+    const [conversation] = await db.insert(aiConversations).values({
+      ...conversationData,
+      messages: conversationData.messages as any,
+    }).returning();
     return conversation;
   }
 
