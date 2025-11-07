@@ -32,6 +32,7 @@ import {
 import ClientCard from '@/components/ClientCard';
 import StatsCard from '@/components/StatsCard';
 import ResourcesSection from '@/components/ResourcesSection';
+import ExerciseLibrarySection from '@/components/ExerciseLibrarySection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,6 +48,7 @@ const menuItems = [
   { title: 'Goals', icon: Target, url: '#goals' },
   { title: 'Messages', icon: MessageSquare, url: '#messages' },
   { title: 'Resources', icon: BookOpen, url: '#resources' },
+  { title: 'Exercises', icon: Sparkles, url: '#exercises' },
   { title: 'Settings', icon: Settings, url: '#settings' },
 ];
 
@@ -168,6 +170,7 @@ export default function CoachDashboardPage() {
                 {activeSection === 'goals' && 'Goals'}
                 {activeSection === 'messages' && 'Messages'}
                 {activeSection === 'resources' && 'Knowledge Base'}
+                {activeSection === 'exercises' && 'Exercise Library'}
                 {activeSection === 'settings' && 'Settings'}
               </h1>
             </div>
@@ -280,6 +283,8 @@ export default function CoachDashboardPage() {
             )}
 
             {activeSection === 'resources' && <ResourcesSection />}
+
+            {activeSection === 'exercises' && <ExerciseLibrarySection />}
 
             {activeSection === 'goals' && (
               <div className="text-center py-12">

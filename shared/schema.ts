@@ -103,6 +103,8 @@ export const exercises = pgTable("exercises", {
   description: text("description").notNull(),
   instructions: text("instructions").notNull(),
   category: varchar("category", { length: 100 }),
+  difficulty: varchar("difficulty", { length: 50 }).notNull().default('beginner'),
+  videoUrl: text("video_url"),
   isPublished: boolean("is_published").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

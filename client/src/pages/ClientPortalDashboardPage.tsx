@@ -12,11 +12,13 @@ import {
   Sparkles,
   Moon,
   Sun,
+  Dumbbell,
 } from 'lucide-react';
 import { useState } from 'react';
 import ProgressRing from '@/components/ProgressRing';
 import GoalCard from '@/components/GoalCard';
 import ClientResourcesSection from '@/components/ClientResourcesSection';
+import ClientExercisesSection from '@/components/ClientExercisesSection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +30,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources'>('dashboard');
+  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises'>('dashboard');
   const { user } = useAuth();
 
   const { data: goals = [] } = useQuery<any[]>({
@@ -148,6 +150,15 @@ export default function ClientPortalDashboardPage() {
               <BookOpen className="h-4 w-4 mr-2" />
               Resources
             </Button>
+            <Button 
+              variant={activeView === 'exercises' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-exercises"
+              onClick={() => setActiveView('exercises')}
+            >
+              <Dumbbell className="h-4 w-4 mr-2" />
+              Exercises
+            </Button>
           </div>
         </nav>
       </header>
@@ -155,6 +166,8 @@ export default function ClientPortalDashboardPage() {
       <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
         {activeView === 'resources' ? (
           <ClientResourcesSection />
+        ) : activeView === 'exercises' ? (
+          <ClientExercisesSection />
         ) : activeView === 'goals' ? (
           <div className="text-center py-12">
             <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
