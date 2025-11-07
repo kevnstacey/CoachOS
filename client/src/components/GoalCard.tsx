@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
@@ -38,26 +37,22 @@ export default function GoalCard({
   onEdit,
   onDelete,
 }: GoalCardProps) {
-  const [isCompleted, setIsCompleted] = useState(completed);
-
   const handleToggle = (checked: boolean) => {
-    setIsCompleted(checked);
     onToggle?.(id, checked);
-    console.log(`Goal ${id} ${checked ? 'completed' : 'uncompleted'}`);
   };
 
   return (
-    <Card className={`${isCompleted ? 'opacity-60' : ''} transition-opacity`} data-testid={`card-goal-${id}`}>
+    <Card className={`${completed ? 'opacity-60' : ''} transition-opacity`} data-testid={`card-goal-${id}`}>
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <Checkbox
-            checked={isCompleted}
+            checked={completed}
             onCheckedChange={handleToggle}
             className="mt-1"
             data-testid={`checkbox-goal-${id}`}
           />
           <div className="flex-1 min-w-0">
-            <p className={`font-medium ${isCompleted ? 'line-through text-muted-foreground' : ''}`} data-testid="text-goal-title">
+            <p className={`font-medium ${completed ? 'line-through text-muted-foreground' : ''}`} data-testid="text-goal-title">
               {title}
             </p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">

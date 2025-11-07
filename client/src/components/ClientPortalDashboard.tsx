@@ -13,8 +13,13 @@ import {
   Sun,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
+import { type Goal } from '@shared/schema';
 import ProgressRing from './ProgressRing';
 import GoalCard from './GoalCard';
+import GoalFormDialog from './GoalFormDialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,20 +28,80 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
-const mockGoals = [
-  { id: '1', title: 'Complete morning meditation practice for 7 consecutive days', dueDate: 'Dec 15, 2024', priority: 'high' as const },
-  { id: '2', title: 'Read one chapter of career development book', dueDate: 'Dec 10, 2024', priority: 'medium' as const },
-  { id: '3', title: 'Exercise for 30 minutes, 3 times this week', priority: 'low' as const },
-];
-
 export default function ClientPortalDashboard() {
   const [darkMode, setDarkMode] = useState(false);
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [selectedGoal, setSelectedGoal] = useState<Goal | undefined>();
+  const { toast } = useToast();
+
+  const { data: goals = [], isLoading: goalsLoading } = useQuery<Goal[]>({
+    queryKey: ['/api/goals'],
+  });
 
   const toggleDarkMode = () => {
     setDarkMode(!darkMode);
     document.documentElement.classList.toggle('dark');
-    console.log('Dark mode toggled');
   };
+
+  const toggleMutation = useMutation({
+    mutationFn: async (goalId: string) => {
+      return await apiRequest('POST', `/api/goals/${goalId}/toggle`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/goals'] });
+    },
+    onError: () => {
+      toast({
+        title: 'Error',
+        description: 'Failed to update goal',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (goalId: string) => {
+      return await apiRequest('DELETE', `/api/goals/${goalId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/goals'] });
+      toast({
+        title: 'Success',
+        description: 'Goal deleted successfully',
+      });
+    },
+    onError: () => {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete goal',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleEditGoal = (goalId: string) => {
+    const goal = goals.find(g => g.id === goalId);
+    if (goal) {
+      setSelectedGoal(goal);
+      setGoalDialogOpen(true);
+    }
+  };
+
+  const handleDeleteGoal = (goalId: string) => {
+    deleteMutation.mutate(goalId);
+  };
+
+  const handleToggleGoal = (goalId: string) => {
+    toggleMutation.mutate(goalId);
+  };
+
+  const handleNewGoal = () => {
+    setSelectedGoal(undefined);
+    setGoalDialogOpen(true);
+  };
+
+  const activeGoals = goals.filter(g => !g.completed);
+  const completedGoalsCount = goals.filter(g => g.completed).length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -119,7 +184,13 @@ export default function ClientPortalDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card>
             <CardContent className="p-6 flex flex-col items-center">
-              <ProgressRing progress={70} label="Goals" value="7/10" size={100} strokeWidth={8} />
+              <ProgressRing 
+                progress={goals.length > 0 ? Math.round((completedGoalsCount / goals.length) * 100) : 0} 
+                label="Goals" 
+                value={`${completedGoalsCount}/${goals.length}`} 
+                size={100} 
+                strokeWidth={8} 
+              />
             </CardContent>
           </Card>
           <Card>
@@ -164,15 +235,31 @@ export default function ClientPortalDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle>Active Goals</CardTitle>
-            <Button data-testid="button-add-goal">
+            <Button onClick={handleNewGoal} data-testid="button-add-goal">
               <Target className="h-4 w-4 mr-2" />
               New Goal
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            {mockGoals.map((goal) => (
-              <GoalCard key={goal.id} {...goal} />
-            ))}
+            {goalsLoading ? (
+              <p className="text-center text-muted-foreground py-8">Loading goals...</p>
+            ) : activeGoals.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No active goals yet. Create your first goal!</p>
+            ) : (
+              activeGoals.map((goal) => (
+                <GoalCard
+                  key={goal.id}
+                  id={goal.id}
+                  title={goal.title}
+                  dueDate={goal.dueDate ? new Date(goal.dueDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : undefined}
+                  priority={goal.priority as 'low' | 'medium' | 'high' | undefined}
+                  completed={goal.completed}
+                  onToggle={handleToggleGoal}
+                  onEdit={handleEditGoal}
+                  onDelete={handleDeleteGoal}
+                />
+              ))
+            )}
           </CardContent>
         </Card>
 
@@ -231,6 +318,12 @@ export default function ClientPortalDashboard() {
           </Card>
         </div>
       </main>
+
+      <GoalFormDialog
+        open={goalDialogOpen}
+        onOpenChange={setGoalDialogOpen}
+        goal={selectedGoal}
+      />
     </div>
   );
 }
