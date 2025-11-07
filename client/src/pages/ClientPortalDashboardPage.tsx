@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import ProgressRing from '@/components/ProgressRing';
 import GoalCard from '@/components/GoalCard';
+import ClientResourcesSection from '@/components/ClientResourcesSection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +28,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
+  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources'>('dashboard');
   const { user } = useAuth();
 
   const { data: goals = [] } = useQuery<any[]>({
@@ -109,20 +111,40 @@ export default function ClientPortalDashboardPage() {
         </div>
         <nav className="max-w-7xl mx-auto px-4">
           <div className="flex gap-6 overflow-x-auto">
-            <Button variant="ghost" className="shrink-0" data-testid="nav-dashboard">
+            <Button 
+              variant={activeView === 'dashboard' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-dashboard"
+              onClick={() => setActiveView('dashboard')}
+            >
               <TrendingUp className="h-4 w-4 mr-2" />
               Dashboard
             </Button>
-            <Button variant="ghost" className="shrink-0" data-testid="nav-goals">
+            <Button 
+              variant={activeView === 'goals' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-goals"
+              onClick={() => setActiveView('goals')}
+            >
               <Target className="h-4 w-4 mr-2" />
               Goals
             </Button>
-            <Button variant="ghost" className="shrink-0" data-testid="nav-messages">
+            <Button 
+              variant={activeView === 'messages' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-messages"
+              onClick={() => setActiveView('messages')}
+            >
               <MessageSquare className="h-4 w-4 mr-2" />
               Messages
-              <Badge className="ml-2 bg-primary text-primary-foreground">0</Badge>
+              {activeView !== 'messages' && <Badge className="ml-2 bg-primary text-primary-foreground">0</Badge>}
             </Button>
-            <Button variant="ghost" className="shrink-0" data-testid="nav-resources">
+            <Button 
+              variant={activeView === 'resources' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-resources"
+              onClick={() => setActiveView('resources')}
+            >
               <BookOpen className="h-4 w-4 mr-2" />
               Resources
             </Button>
@@ -131,7 +153,21 @@ export default function ClientPortalDashboardPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <Card className="bg-gradient-to-br from-primary/10 via-background to-accent/10">
+        {activeView === 'resources' ? (
+          <ClientResourcesSection />
+        ) : activeView === 'goals' ? (
+          <div className="text-center py-12">
+            <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <p className="text-muted-foreground">Full goals view coming soon</p>
+          </div>
+        ) : activeView === 'messages' ? (
+          <div className="text-center py-12">
+            <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <p className="text-muted-foreground">Messages view coming soon</p>
+          </div>
+        ) : (
+          <>
+            <Card className="bg-gradient-to-br from-primary/10 via-background to-accent/10">
           <CardContent className="p-8">
             <div className="flex items-center justify-between flex-wrap gap-6">
               <div>
@@ -261,6 +297,8 @@ export default function ClientPortalDashboardPage() {
             </CardContent>
           </Card>
         </div>
+      </>
+      )}
       </main>
     </div>
   );

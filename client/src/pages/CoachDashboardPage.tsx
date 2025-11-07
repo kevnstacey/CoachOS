@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import ClientCard from '@/components/ClientCard';
 import StatsCard from '@/components/StatsCard';
+import ResourcesSection from '@/components/ResourcesSection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,7 +53,19 @@ const menuItems = [
 export default function CoachDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [darkMode, setDarkMode] = useState(false);
+  const [activeSection, setActiveSection] = useState('dashboard');
   const { user } = useAuth();
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.slice(1) || 'dashboard';
+      setActiveSection(hash);
+    };
+
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   const { data: clients = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/clients'],
@@ -149,7 +162,14 @@ export default function CoachDashboardPage() {
           <header className="flex items-center justify-between p-4 border-b bg-card">
             <div className="flex items-center gap-4">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
-              <h1 className="text-2xl font-bold">Client Roster</h1>
+              <h1 className="text-2xl font-bold">
+                {activeSection === 'dashboard' && 'Dashboard'}
+                {activeSection === 'clients' && 'Client Roster'}
+                {activeSection === 'goals' && 'Goals'}
+                {activeSection === 'messages' && 'Messages'}
+                {activeSection === 'resources' && 'Knowledge Base'}
+                {activeSection === 'settings' && 'Settings'}
+              </h1>
             </div>
             <div className="flex items-center gap-3">
               <Button 
@@ -184,74 +204,101 @@ export default function CoachDashboardPage() {
           </header>
 
           <main className="flex-1 overflow-y-auto p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <StatsCard
-                title="Total Clients"
-                value={activeClients}
-                icon={Users}
-                trend={{ value: `${clients.length} total`, positive: true }}
-              />
-              <StatsCard
-                title="Active Goals"
-                value={totalGoals}
-                icon={Target}
-                description={`${completedGoals} completed`}
-              />
-              <StatsCard
-                title="Check-in Rate"
-                value={`${checkInRate}%`}
-                icon={BarChart3}
-                trend={{ value: 'Last 7 days', positive: checkInRate > 70 }}
-              />
-              <StatsCard
-                title="Messages"
-                value={0}
-                icon={MessageSquare}
-                description="0 unread"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4">
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search clients..."
-                  className="pl-10"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search-clients"
-                />
-              </div>
-              <Button data-testid="button-add-client">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Client
-              </Button>
-            </div>
-
-            {isLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
-                ))}
-              </div>
-            ) : filteredClients.length === 0 ? (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground">No clients found</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredClients.map((client: any) => (
-                  <ClientCard
-                    key={client.id}
-                    name={`${client.user?.firstName || ''} ${client.user?.lastName || ''}`.trim() || client.user?.email || 'Unknown'}
-                    lastActivity={getLastActivity(client)}
-                    goalsCompleted={client.goalsCompleted || 0}
-                    totalGoals={client.totalGoals || 0}
-                    status={getClientStatus(client)}
-                    initials={getInitials(client.user?.firstName, client.user?.lastName)}
-                    onClick={() => console.log('Clicked client:', client.id)}
+            {(activeSection === 'dashboard' || activeSection === 'clients') && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <StatsCard
+                    title="Total Clients"
+                    value={activeClients}
+                    icon={Users}
+                    trend={{ value: `${clients.length} total`, positive: true }}
                   />
-                ))}
+                  <StatsCard
+                    title="Active Goals"
+                    value={totalGoals}
+                    icon={Target}
+                    description={`${completedGoals} completed`}
+                  />
+                  <StatsCard
+                    title="Check-in Rate"
+                    value={`${checkInRate}%`}
+                    icon={BarChart3}
+                    trend={{ value: 'Last 7 days', positive: checkInRate > 70 }}
+                  />
+                  <StatsCard
+                    title="Messages"
+                    value={0}
+                    icon={MessageSquare}
+                    description="0 unread"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search clients..."
+                      className="pl-10"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search-clients"
+                    />
+                  </div>
+                  <Button data-testid="button-add-client">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Client
+                  </Button>
+                </div>
+
+                {isLoading ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
+                    ))}
+                  </div>
+                ) : filteredClients.length === 0 ? (
+                  <div className="text-center py-12">
+                    <p className="text-muted-foreground">No clients found</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredClients.map((client: any) => (
+                      <ClientCard
+                        key={client.id}
+                        name={`${client.user?.firstName || ''} ${client.user?.lastName || ''}`.trim() || client.user?.email || 'Unknown'}
+                        lastActivity={getLastActivity(client)}
+                        goalsCompleted={client.goalsCompleted || 0}
+                        totalGoals={client.totalGoals || 0}
+                        status={getClientStatus(client)}
+                        initials={getInitials(client.user?.firstName, client.user?.lastName)}
+                        onClick={() => console.log('Clicked client:', client.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeSection === 'resources' && <ResourcesSection />}
+
+            {activeSection === 'goals' && (
+              <div className="text-center py-12">
+                <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">Goals section coming soon</p>
+              </div>
+            )}
+
+            {activeSection === 'messages' && (
+              <div className="text-center py-12">
+                <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">Messages section coming soon</p>
+              </div>
+            )}
+
+            {activeSection === 'settings' && (
+              <div className="text-center py-12">
+                <Settings className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">Settings section coming soon</p>
               </div>
             )}
           </main>
