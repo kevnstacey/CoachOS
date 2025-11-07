@@ -98,6 +98,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/coach/clients', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const clientsWithMetrics = await storage.getClientsWithMetrics(coach.id);
+      res.json(clientsWithMetrics);
+    } catch (error) {
+      console.error("Error fetching clients with metrics:", error);
+      res.status(500).json({ message: "Failed to fetch clients" });
+    }
+  });
+
+  app.get('/api/coach/clients/:clientId/timeline', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const { clientId } = req.params;
+      
+      const client = await storage.getClientById(clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized access to client data" });
+      }
+
+      const timeline = await storage.getClientTimeline(clientId, coach.id);
+      
+      res.json(timeline);
+    } catch (error) {
+      console.error("Error fetching client timeline:", error);
+      res.status(500).json({ message: "Failed to fetch client timeline" });
+    }
+  });
+
   app.post('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

@@ -30,6 +30,34 @@ import {
 } from "@shared/schema";
 import { eq, and, or, desc } from "drizzle-orm";
 
+export interface ClientWithMetrics {
+  id: string;
+  userId: string;
+  coachId: string | null;
+  status: string;
+  onboardedAt: Date | null;
+  createdAt: Date;
+  user: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string | null;
+    profileImageUrl: string | null;
+  };
+  metrics: {
+    goalsCount: number;
+    activeGoalsCount: number;
+    checkInsCount: number;
+    lastCheckInDate: Date | null;
+    lastActivityDate: Date | null;
+  };
+}
+
+export interface ClientTimeline {
+  checkIns: CheckIn[];
+  goals: Goal[];
+  messages: Message[];
+}
+
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
@@ -39,7 +67,10 @@ export interface IStorage {
   createCoach(coach: InsertCoach): Promise<Coach>;
   
   getClient(userId: string): Promise<Client | undefined>;
+  getClientById(clientId: string): Promise<Client | undefined>;
   getClientsByCoach(coachId: string): Promise<Client[]>;
+  getClientsWithMetrics(coachId: string): Promise<ClientWithMetrics[]>;
+  getClientTimeline(clientId: string, coachId?: string): Promise<ClientTimeline>;
   createClient(client: InsertClient): Promise<Client>;
   updateClientStatus(id: string, status: string): Promise<Client | undefined>;
   
@@ -124,8 +155,116 @@ export class DatabaseStorage implements IStorage {
     return client;
   }
 
+  async getClientById(clientId: string): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.id, clientId));
+    return client;
+  }
+
   async getClientsByCoach(coachId: string): Promise<Client[]> {
     return await db.select().from(clients).where(eq(clients.coachId, coachId));
+  }
+
+  async getClientsWithMetrics(coachId: string): Promise<ClientWithMetrics[]> {
+    const clientsList = await db
+      .select()
+      .from(clients)
+      .leftJoin(users, eq(clients.userId, users.id))
+      .where(eq(clients.coachId, coachId));
+
+    const clientsWithMetrics: ClientWithMetrics[] = await Promise.all(
+      clientsList.map(async ({ clients: client, users: user }) => {
+        const allGoals = await db
+          .select()
+          .from(goals)
+          .where(eq(goals.clientId, client.id));
+        
+        const checkInsList = await db
+          .select()
+          .from(checkIns)
+          .where(eq(checkIns.clientId, client.id))
+          .orderBy(desc(checkIns.createdAt))
+          .limit(1);
+        
+        const goalsCount = allGoals.length;
+        const activeGoalsCount = allGoals.filter(g => !g.completed).length;
+        const checkInsCount = await db
+          .select()
+          .from(checkIns)
+          .where(eq(checkIns.clientId, client.id))
+          .then(rows => rows.length);
+
+        const lastCheckIn = checkInsList[0];
+        const lastCheckInDate = lastCheckIn?.createdAt || null;
+
+        const latestGoal = allGoals[0];
+        const latestCheckIn = checkInsList[0];
+        const lastActivityDate = latestGoal && latestCheckIn
+          ? new Date(Math.max(latestGoal.createdAt.getTime(), latestCheckIn.createdAt.getTime()))
+          : latestGoal
+          ? latestGoal.createdAt
+          : latestCheckIn
+          ? latestCheckIn.createdAt
+          : client.createdAt;
+
+        return {
+          id: client.id,
+          userId: client.userId,
+          coachId: client.coachId,
+          status: client.status,
+          onboardedAt: client.onboardedAt,
+          createdAt: client.createdAt,
+          user: {
+            firstName: user?.firstName || null,
+            lastName: user?.lastName || null,
+            email: user?.email || null,
+            profileImageUrl: user?.profileImageUrl || null,
+          },
+          metrics: {
+            goalsCount,
+            activeGoalsCount,
+            checkInsCount,
+            lastCheckInDate,
+            lastActivityDate,
+          },
+        };
+      })
+    );
+
+    return clientsWithMetrics.sort(
+      (a, b) => (b.metrics.lastActivityDate?.getTime() || 0) - (a.metrics.lastActivityDate?.getTime() || 0)
+    );
+  }
+
+  async getClientTimeline(clientId: string, coachId?: string): Promise<ClientTimeline> {
+    const client = await db.select().from(clients).where(eq(clients.id, clientId)).then(r => r[0]);
+    
+    if (!client) {
+      return {
+        checkIns: [],
+        goals: [],
+        messages: [],
+      };
+    }
+
+    const [clientGoals, clientCheckIns, clientMessages] = await Promise.all([
+      db.select().from(goals).where(eq(goals.clientId, clientId)).orderBy(desc(goals.createdAt)),
+      db.select().from(checkIns).where(eq(checkIns.clientId, clientId)).orderBy(desc(checkIns.createdAt)).limit(30),
+      db.select().from(messages).where(
+        and(
+          or(
+            eq(messages.senderId, client.userId),
+            eq(messages.recipientId, client.userId)
+          ),
+          coachId ? eq(messages.coachId, coachId) : undefined
+        )
+      ).orderBy(desc(messages.createdAt)).limit(50),
+    ]);
+
+    return {
+      checkIns: clientCheckIns,
+      goals: clientGoals,
+      messages: clientMessages,
+    };
   }
 
   async createClient(clientData: InsertClient): Promise<Client> {

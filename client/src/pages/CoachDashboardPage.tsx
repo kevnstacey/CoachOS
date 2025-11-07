@@ -33,6 +33,7 @@ import ClientCard from '@/components/ClientCard';
 import StatsCard from '@/components/StatsCard';
 import ResourcesSection from '@/components/ResourcesSection';
 import ExerciseLibrarySection from '@/components/ExerciseLibrarySection';
+import CoachClientsView from '@/components/CoachClientsView';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -207,7 +208,7 @@ export default function CoachDashboardPage() {
           </header>
 
           <main className="flex-1 overflow-y-auto p-6 space-y-6">
-            {(activeSection === 'dashboard' || activeSection === 'clients') && (
+            {activeSection === 'dashboard' && (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   <StatsCard
@@ -281,6 +282,8 @@ export default function CoachDashboardPage() {
                 )}
               </>
             )}
+
+            {activeSection === 'clients' && <CoachClientsView />}
 
             {activeSection === 'resources' && <ResourcesSection />}
 
