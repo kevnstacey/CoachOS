@@ -76,6 +76,7 @@ export interface IStorage {
   
   getGoals(clientId: string): Promise<Goal[]>;
   getGoalsByCoach(coachId: string): Promise<Goal[]>;
+  getGoalById(goalId: string): Promise<Goal | undefined>;
   createGoal(goal: InsertGoal): Promise<Goal>;
   updateGoal(id: string, updates: Partial<InsertGoal>): Promise<Goal | undefined>;
   toggleGoalComplete(id: string): Promise<Goal | undefined>;
@@ -287,6 +288,11 @@ export class DatabaseStorage implements IStorage {
 
   async getGoalsByCoach(coachId: string): Promise<Goal[]> {
     return await db.select().from(goals).where(eq(goals.coachId, coachId)).orderBy(desc(goals.createdAt));
+  }
+
+  async getGoalById(goalId: string): Promise<Goal | undefined> {
+    const [goal] = await db.select().from(goals).where(eq(goals.id, goalId));
+    return goal;
   }
 
   async createGoal(goalData: InsertGoal): Promise<Goal> {

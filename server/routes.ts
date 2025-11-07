@@ -241,12 +241,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/goals/:id', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const goal = await storage.updateGoal(id, req.body);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
       
-      if (!goal) {
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const existingGoal = await storage.getGoalById(id);
+      if (!existingGoal) {
         return res.status(404).json({ message: "Goal not found" });
       }
 
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach || existingGoal.coachId !== coach.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client || existingGoal.clientId !== client.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      }
+
+      const goal = await storage.updateGoal(id, req.body);
       res.json(goal);
     } catch (error) {
       console.error("Error updating goal:", error);
@@ -257,12 +276,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/goals/:id/toggle', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const goal = await storage.toggleGoalComplete(id);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
       
-      if (!goal) {
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const existingGoal = await storage.getGoalById(id);
+      if (!existingGoal) {
         return res.status(404).json({ message: "Goal not found" });
       }
 
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach || existingGoal.coachId !== coach.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client || existingGoal.clientId !== client.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      }
+
+      const goal = await storage.toggleGoalComplete(id);
       res.json(goal);
     } catch (error) {
       console.error("Error toggling goal:", error);
@@ -273,6 +311,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/goals/:id', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const existingGoal = await storage.getGoalById(id);
+      if (!existingGoal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach || existingGoal.coachId !== coach.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client || existingGoal.clientId !== client.id) {
+          return res.status(403).json({ message: "Unauthorized access to goal" });
+        }
+      }
+
       await storage.deleteGoal(id);
       res.json({ success: true });
     } catch (error) {
