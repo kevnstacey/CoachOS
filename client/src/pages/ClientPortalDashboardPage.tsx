@@ -23,6 +23,7 @@ import ClientResourcesSection from '@/components/ClientResourcesSection';
 import ClientExercisesSection from '@/components/ClientExercisesSection';
 import CheckInForm from '@/components/CheckInForm';
 import CheckInHistory from '@/components/CheckInHistory';
+import AIChatPanel from '@/components/AIChatPanel';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises' | 'checkin'>('dashboard');
+  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises' | 'checkin' | 'ai-chat'>('dashboard');
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -204,6 +205,15 @@ export default function ClientPortalDashboardPage() {
               <Heart className="h-4 w-4 mr-2" />
               Check-Ins
             </Button>
+            <Button 
+              variant={activeView === 'ai-chat' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-ai-chat"
+              onClick={() => setActiveView('ai-chat')}
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              AI Chat
+            </Button>
           </div>
         </nav>
       </header>
@@ -218,6 +228,8 @@ export default function ClientPortalDashboardPage() {
             <CheckInForm />
             <CheckInHistory />
           </div>
+        ) : activeView === 'ai-chat' ? (
+          <AIChatPanel />
         ) : activeView === 'goals' ? (
           <div className="text-center py-12">
             <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
@@ -353,7 +365,12 @@ export default function ClientPortalDashboardPage() {
               <p className="text-sm text-muted-foreground mb-4">
                 Your AI companion is ready to help you reflect, set goals, and navigate challenges.
               </p>
-              <Button className="w-full" variant="outline" data-testid="button-open-chat">
+              <Button 
+                className="w-full" 
+                variant="outline" 
+                data-testid="button-open-chat"
+                onClick={() => setActiveView('ai-chat')}
+              >
                 <MessageSquare className="h-4 w-4 mr-2" />
                 Start Conversation
               </Button>
