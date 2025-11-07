@@ -6,6 +6,18 @@ CoachOS is a cloud-based, multi-tenant SaaS platform designed for professional c
 
 The platform emphasizes data isolation through multi-tenancy, real-time collaboration features, and AI-driven coaching assistance powered by Google's Gemini API.
 
+## Recent Changes (2025-11-07)
+
+### Messages System Foundation (Tasks #6-8)
+- **Database Schema**: Added `conversationId` field to messages table with performance indexes (conversation_idx, coach_idx, read_idx, created_at_idx) for efficient conversation grouping and queries
+- **Backend API**: Implemented threaded messaging endpoints:
+  - `GET /api/coach/conversations` - Returns conversation list with unread counts, last message preview, sorted by recent activity
+  - `GET /api/conversations/:conversationId/messages` - Fetches all messages in a conversation with participant validation
+  - `POST /api/conversations/:conversationId/read` - Marks all unread messages as read with authorization
+- **Storage Layer**: Added `getCoachConversations()`, `getConversationMessages()`, `generateConversationId()`, and `markConversationAsRead()` methods with consistent ID generation using sorted participant user IDs
+- **Frontend**: Created CoachMessagesView component with conversation list, unread badges, search, auto-refresh (5s polling), and avatar initials
+- **Security**: Fixed critical authorization vulnerability - replaced substring-based `includes()` check with proper participant validation (split, verify length and membership)
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
