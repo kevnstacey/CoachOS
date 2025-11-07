@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Search, MessageSquare } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { MessageThread } from './MessageThread';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Conversation {
   conversationId: string;
@@ -18,13 +20,13 @@ interface Conversation {
   unreadCount: number;
 }
 
-interface CoachMessagesViewProps {
-  onSelectConversation?: (conversationId: string, clientName: string) => void;
-}
-
-export function CoachMessagesView({ onSelectConversation }: CoachMessagesViewProps) {
+export function CoachMessagesView() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversation, setSelectedConversation] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const { user } = useAuth();
 
   const { data: conversations = [], isLoading } = useQuery<Conversation[]>({
     queryKey: ['/api/coach/conversations'],
@@ -46,11 +48,28 @@ export function CoachMessagesView({ onSelectConversation }: CoachMessagesViewPro
   };
 
   const handleSelectConversation = (conv: Conversation) => {
-    setSelectedConversationId(conv.conversationId);
-    onSelectConversation?.(conv.conversationId, conv.clientName);
+    setSelectedConversation({
+      id: conv.conversationId,
+      name: conv.clientName,
+    });
+  };
+
+  const handleBack = () => {
+    setSelectedConversation(null);
   };
 
   const totalUnread = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
+
+  if (selectedConversation && user?.id) {
+    return (
+      <MessageThread
+        conversationId={selectedConversation.id}
+        clientName={selectedConversation.name}
+        currentUserId={user.id}
+        onBack={handleBack}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
@@ -116,7 +135,7 @@ export function CoachMessagesView({ onSelectConversation }: CoachMessagesViewPro
         ) : (
           <div className="space-y-2">
             {filteredConversations.map(conv => {
-              const isSelected = selectedConversationId === conv.conversationId;
+              const isSelected = selectedConversation?.id === conv.conversationId;
               const timeAgo = formatDistanceToNow(new Date(conv.lastMessageTime), { addSuffix: true });
 
               return (
