@@ -13,12 +13,15 @@ import {
   Moon,
   Sun,
   Dumbbell,
+  Heart,
 } from 'lucide-react';
 import { useState } from 'react';
 import ProgressRing from '@/components/ProgressRing';
 import GoalCard from '@/components/GoalCard';
 import ClientResourcesSection from '@/components/ClientResourcesSection';
 import ClientExercisesSection from '@/components/ClientExercisesSection';
+import CheckInForm from '@/components/CheckInForm';
+import CheckInHistory from '@/components/CheckInHistory';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +33,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises'>('dashboard');
+  const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises' | 'checkin'>('dashboard');
   const { user } = useAuth();
 
   const { data: goals = [] } = useQuery<any[]>({
@@ -159,6 +162,15 @@ export default function ClientPortalDashboardPage() {
               <Dumbbell className="h-4 w-4 mr-2" />
               Exercises
             </Button>
+            <Button 
+              variant={activeView === 'checkin' ? 'default' : 'ghost'} 
+              className="shrink-0" 
+              data-testid="nav-checkin"
+              onClick={() => setActiveView('checkin')}
+            >
+              <Heart className="h-4 w-4 mr-2" />
+              Check-Ins
+            </Button>
           </div>
         </nav>
       </header>
@@ -168,6 +180,11 @@ export default function ClientPortalDashboardPage() {
           <ClientResourcesSection />
         ) : activeView === 'exercises' ? (
           <ClientExercisesSection />
+        ) : activeView === 'checkin' ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <CheckInForm />
+            <CheckInHistory />
+          </div>
         ) : activeView === 'goals' ? (
           <div className="text-center py-12">
             <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

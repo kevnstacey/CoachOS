@@ -5,11 +5,38 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Slider } from '@/components/ui/slider';
 import { Smile, Frown, Meh, Zap } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 
 export default function CheckInForm() {
   const [mood, setMood] = useState([5]);
   const [focus, setFocus] = useState([5]);
   const [notes, setNotes] = useState('');
+  const { toast } = useToast();
+
+  const checkInMutation = useMutation({
+    mutationFn: async (data: { mood: number; focus: number; notes: string }) => {
+      return await apiRequest('POST', '/api/check-ins', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/check-ins'] });
+      toast({
+        title: 'Success',
+        description: 'Check-in submitted successfully!',
+      });
+      setMood([5]);
+      setFocus([5]);
+      setNotes('');
+    },
+    onError: () => {
+      toast({
+        title: 'Error',
+        description: 'Failed to submit check-in',
+        variant: 'destructive',
+      });
+    },
+  });
 
   const getMoodIcon = (value: number) => {
     if (value <= 3) return <Frown className="h-5 w-5 text-red-500" />;
@@ -19,7 +46,11 @@ export default function CheckInForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Check-in submitted', { mood: mood[0], focus: focus[0], notes });
+    checkInMutation.mutate({ 
+      mood: mood[0], 
+      focus: focus[0], 
+      notes 
+    });
   };
 
   return (
@@ -88,8 +119,13 @@ export default function CheckInForm() {
             />
           </div>
 
-          <Button type="submit" className="w-full" data-testid="button-submit-checkin">
-            Submit Check-In
+          <Button 
+            type="submit" 
+            className="w-full" 
+            disabled={checkInMutation.isPending}
+            data-testid="button-submit-checkin"
+          >
+            {checkInMutation.isPending ? 'Submitting...' : 'Submit Check-In'}
           </Button>
         </form>
       </CardContent>
