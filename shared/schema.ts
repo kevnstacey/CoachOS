@@ -35,16 +35,16 @@ export const coaches = pgTable("coaches", {
 export const clients = pgTable("clients", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: varchar("user_id").references(() => users.id).notNull().unique(),
-  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
-  status: varchar("status", { length: 50 }).notNull().default('active'),
-  onboardedAt: timestamp("onboarded_at").defaultNow().notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id),
+  status: varchar("status", { length: 50 }).notNull().default('pending'),
+  onboardedAt: timestamp("onboarded_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const goals = pgTable("goals", {
   id: uuid("id").primaryKey().defaultRandom(),
   clientId: uuid("client_id").references(() => clients.id).notNull(),
-  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id),
   title: text("title").notNull(),
   description: text("description"),
   priority: varchar("priority", { length: 50 }).default('medium'),
@@ -58,7 +58,7 @@ export const goals = pgTable("goals", {
 export const checkIns = pgTable("check_ins", {
   id: uuid("id").primaryKey().defaultRandom(),
   clientId: uuid("client_id").references(() => clients.id).notNull(),
-  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id),
   mood: integer("mood").notNull(),
   focus: integer("focus").notNull(),
   notes: text("notes"),

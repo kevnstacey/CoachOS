@@ -22,10 +22,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const coach = await storage.getCoach(userId);
       const client = await storage.getClient(userId);
 
+      const needsOnboarding = client && !client.coachId;
+
       res.json({
         ...user,
         coach,
         client,
+        needsOnboarding,
       });
     } catch (error) {
       console.error("Error fetching user:", error);
