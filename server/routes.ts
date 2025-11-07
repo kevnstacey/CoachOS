@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { z } from "zod";
-import { insertGoalSchema, insertCheckInSchema } from "@shared/schema";
+import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema } from "@shared/schema";
 import { generateAIResponse, streamAIResponse } from "./ai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -400,6 +400,275 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error in AI chat stream:", error);
       res.status(500).json({ message: "Failed to generate response" });
+    }
+  });
+
+  app.get('/api/resources', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach) {
+          return res.status(403).json({ message: "Coach profile not found" });
+        }
+        const resources = await storage.getResources(coach.id);
+        return res.json(resources);
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client) {
+          return res.status(403).json({ message: "Client profile not found" });
+        }
+        const resources = await storage.getPublishedResources(client.coachId);
+        return res.json(resources);
+      }
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      res.status(500).json({ message: "Failed to fetch resources" });
+    }
+  });
+
+  app.post('/api/resources', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can create resources" });
+      }
+
+      const validatedData = insertResourceSchema.parse(req.body);
+      const resource = await storage.createResource({
+        ...validatedData,
+        coachId: coach.id,
+      });
+
+      res.json(resource);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid resource data", errors: error.errors });
+      }
+      console.error("Error creating resource:", error);
+      res.status(500).json({ message: "Failed to create resource" });
+    }
+  });
+
+  app.patch('/api/resources/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can update resources" });
+      }
+
+      const { id } = req.params;
+      const updates = req.body;
+      const resource = await storage.updateResource(id, updates);
+
+      if (!resource) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+
+      res.json(resource);
+    } catch (error) {
+      console.error("Error updating resource:", error);
+      res.status(500).json({ message: "Failed to update resource" });
+    }
+  });
+
+  app.delete('/api/resources/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can delete resources" });
+      }
+
+      const { id } = req.params;
+      await storage.deleteResource(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting resource:", error);
+      res.status(500).json({ message: "Failed to delete resource" });
+    }
+  });
+
+  app.get('/api/exercises', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach) {
+          return res.status(403).json({ message: "Coach profile not found" });
+        }
+        const exercises = await storage.getExercises(coach.id);
+        return res.json(exercises);
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client) {
+          return res.status(403).json({ message: "Client profile not found" });
+        }
+        const exercises = await storage.getPublishedExercises(client.coachId);
+        return res.json(exercises);
+      }
+    } catch (error) {
+      console.error("Error fetching exercises:", error);
+      res.status(500).json({ message: "Failed to fetch exercises" });
+    }
+  });
+
+  app.post('/api/exercises', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can create exercises" });
+      }
+
+      const validatedData = insertExerciseSchema.parse(req.body);
+      const exercise = await storage.createExercise({
+        ...validatedData,
+        coachId: coach.id,
+      });
+
+      res.json(exercise);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid exercise data", errors: error.errors });
+      }
+      console.error("Error creating exercise:", error);
+      res.status(500).json({ message: "Failed to create exercise" });
+    }
+  });
+
+  app.patch('/api/exercises/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can update exercises" });
+      }
+
+      const { id } = req.params;
+      const updates = req.body;
+      const exercise = await storage.updateExercise(id, updates);
+
+      if (!exercise) {
+        return res.status(404).json({ message: "Exercise not found" });
+      }
+
+      res.json(exercise);
+    } catch (error) {
+      console.error("Error updating exercise:", error);
+      res.status(500).json({ message: "Failed to update exercise" });
+    }
+  });
+
+  app.delete('/api/exercises/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can delete exercises" });
+      }
+
+      const { id } = req.params;
+      await storage.deleteExercise(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting exercise:", error);
+      res.status(500).json({ message: "Failed to delete exercise" });
+    }
+  });
+
+  app.get('/api/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const messages = await storage.getMessages(userId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const validatedData = insertMessageSchema.parse(req.body);
+      
+      let coachId: string;
+      if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach) {
+          return res.status(403).json({ message: "Coach profile not found" });
+        }
+        coachId = coach.id;
+      } else {
+        const client = await storage.getClient(userId);
+        if (!client) {
+          return res.status(403).json({ message: "Client profile not found" });
+        }
+        coachId = client.coachId;
+      }
+
+      const message = await storage.createMessage({
+        ...validatedData,
+        senderId: userId,
+        coachId,
+      });
+
+      res.json(message);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid message data", errors: error.errors });
+      }
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  app.patch('/api/messages/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const message = await storage.markMessageAsRead(id);
+      
+      if (!message) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+
+      res.json(message);
+    } catch (error) {
+      console.error("Error marking message as read:", error);
+      res.status(500).json({ message: "Failed to mark message as read" });
     }
   });
 
