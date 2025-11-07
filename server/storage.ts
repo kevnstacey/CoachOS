@@ -88,8 +88,20 @@ export interface IStorage {
   
   getMessages(userId: string): Promise<Message[]>;
   getConversation(userId1: string, userId2: string): Promise<Message[]>;
+  getConversationMessages(conversationId: string): Promise<Message[]>;
+  getCoachConversations(coachId: string): Promise<Array<{
+    conversationId: string;
+    clientId: string;
+    clientUserId: string;
+    clientName: string;
+    clientEmail: string;
+    lastMessage: string;
+    lastMessageTime: Date;
+    unreadCount: number;
+  }>>;
   createMessage(message: InsertMessage): Promise<Message>;
   markMessageAsRead(id: string): Promise<Message | undefined>;
+  markConversationAsRead(conversationId: string, userId: string): Promise<void>;
   
   getAiConversation(clientId: string): Promise<AiConversation | undefined>;
   createAiConversation(conversation: InsertAiConversation): Promise<AiConversation>;
@@ -431,8 +443,87 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(messages.createdAt));
   }
 
+  async getConversationMessages(conversationId: string): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(asc(messages.createdAt));
+  }
+
+  async getCoachConversations(coachId: string): Promise<Array<{
+    conversationId: string;
+    clientId: string;
+    clientUserId: string;
+    clientName: string;
+    clientEmail: string;
+    lastMessage: string;
+    lastMessageTime: Date;
+    unreadCount: number;
+  }>> {
+    const coachClients = await this.getClientsByCoach(coachId);
+    const coach = await db.select().from(coaches).where(eq(coaches.id, coachId)).then(r => r[0]);
+    if (!coach) return [];
+    
+    const conversations = await Promise.all(
+      coachClients.map(async (client) => {
+        const clientUser = await this.getUser(client.userId);
+        if (!clientUser) return null;
+
+        const conversationId = this.generateConversationId(coach.userId, client.userId);
+        
+        const conversationMessages = await db
+          .select()
+          .from(messages)
+          .where(eq(messages.conversationId, conversationId))
+          .orderBy(desc(messages.createdAt))
+          .limit(1);
+
+        const lastMsg = conversationMessages[0];
+        if (!lastMsg) return null;
+
+        const unreadMessages = await db
+          .select()
+          .from(messages)
+          .where(
+            and(
+              eq(messages.conversationId, conversationId),
+              eq(messages.read, false),
+              eq(messages.senderId, client.userId)
+            )
+          );
+
+        const clientName = `${clientUser.firstName || ''} ${clientUser.lastName || ''}`.trim() || clientUser.email || 'Unknown';
+
+        return {
+          conversationId,
+          clientId: client.id,
+          clientUserId: client.userId,
+          clientName,
+          clientEmail: clientUser.email || '',
+          lastMessage: lastMsg.content,
+          lastMessageTime: lastMsg.createdAt,
+          unreadCount: unreadMessages.length,
+        };
+      })
+    );
+
+    return conversations
+      .filter((c): c is NonNullable<typeof c> => c !== null)
+      .sort((a, b) => b.lastMessageTime.getTime() - a.lastMessageTime.getTime());
+  }
+
+  generateConversationId(userId1: string, userId2: string): string {
+    const [id1, id2] = [userId1, userId2].sort();
+    return `${id1}_${id2}`;
+  }
+
   async createMessage(messageData: InsertMessage): Promise<Message> {
-    const [message] = await db.insert(messages).values(messageData).returning();
+    const conversationId = this.generateConversationId(messageData.senderId, messageData.recipientId);
+    const [message] = await db.insert(messages).values({
+      ...messageData,
+      conversationId,
+    }).returning();
     return message;
   }
 
@@ -443,6 +534,19 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.id, id))
       .returning();
     return message;
+  }
+
+  async markConversationAsRead(conversationId: string, userId: string): Promise<void> {
+    await db
+      .update(messages)
+      .set({ read: true })
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.recipientId, userId),
+          eq(messages.read, false)
+        )
+      );
   }
 
   async getAiConversation(clientId: string): Promise<AiConversation | undefined> {

@@ -35,6 +35,7 @@ import ResourcesSection from '@/components/ResourcesSection';
 import ExerciseLibrarySection from '@/components/ExerciseLibrarySection';
 import CoachClientsView from '@/components/CoachClientsView';
 import { CoachGoalsView } from '@/components/CoachGoalsView';
+import { CoachMessagesView } from '@/components/CoachMessagesView';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -292,12 +293,7 @@ export default function CoachDashboardPage() {
 
             {activeSection === 'exercises' && <ExerciseLibrarySection />}
 
-            {activeSection === 'messages' && (
-              <div className="text-center py-12">
-                <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">Messages section coming soon</p>
-              </div>
-            )}
+            {activeSection === 'messages' && <CoachMessagesView />}
 
             {activeSection === 'settings' && (
               <div className="text-center py-12">

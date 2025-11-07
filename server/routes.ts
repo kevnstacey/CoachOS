@@ -115,6 +115,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/coach/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const conversations = await storage.getCoachConversations(coach.id);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get('/api/conversations/:conversationId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const { conversationId } = req.params;
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const participants = conversationId.split('_').sort();
+      if (participants.length !== 2 || !participants.includes(userId)) {
+        return res.status(403).json({ message: "Unauthorized access to conversation" });
+      }
+
+      const conversationMessages = await storage.getConversationMessages(conversationId);
+      res.json(conversationMessages);
+    } catch (error) {
+      console.error("Error fetching conversation messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/conversations/:conversationId/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { conversationId } = req.params;
+      
+      const participants = conversationId.split('_').sort();
+      if (participants.length !== 2 || !participants.includes(userId)) {
+        return res.status(403).json({ message: "Unauthorized access to conversation" });
+      }
+
+      await storage.markConversationAsRead(conversationId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking conversation as read:", error);
+      res.status(500).json({ message: "Failed to mark conversation as read" });
+    }
+  });
+
   app.post('/api/coach/goals', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

@@ -67,13 +67,19 @@ export const checkIns = pgTable("check_ins", {
 
 export const messages = pgTable("messages", {
   id: uuid("id").primaryKey().defaultRandom(),
+  conversationId: varchar("conversation_id").notNull(),
   senderId: varchar("sender_id").references(() => users.id).notNull(),
   recipientId: varchar("recipient_id").references(() => users.id).notNull(),
   coachId: uuid("coach_id").references(() => coaches.id).notNull(),
   content: text("content").notNull(),
   read: boolean("read").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  conversationIdx: index("messages_conversation_idx").on(table.conversationId),
+  coachIdx: index("messages_coach_idx").on(table.coachId),
+  readIdx: index("messages_read_idx").on(table.read),
+  createdAtIdx: index("messages_created_at_idx").on(table.createdAt),
+}));
 
 export const aiConversations = pgTable("ai_conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -143,6 +149,7 @@ export const insertCheckInSchema = createInsertSchema(checkIns).omit({
 export const insertMessageSchema = createInsertSchema(messages).omit({
   id: true,
   createdAt: true,
+  conversationId: true,
 });
 
 export const insertAiConversationSchema = createInsertSchema(aiConversations).omit({
