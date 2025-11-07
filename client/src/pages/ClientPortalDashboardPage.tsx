@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { 
   Target, 
   MessageSquare, 
@@ -14,6 +14,7 @@ import {
   Sun,
   Dumbbell,
   Heart,
+  Briefcase,
 } from 'lucide-react';
 import { useState } from 'react';
 import ProgressRing from '@/components/ProgressRing';
@@ -30,11 +31,14 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
+import { apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeView, setActiveView] = useState<'dashboard' | 'goals' | 'messages' | 'resources' | 'exercises' | 'checkin'>('dashboard');
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: goals = [] } = useQuery<any[]>({
     queryKey: ['/api/goals'],
@@ -44,6 +48,27 @@ export default function ClientPortalDashboardPage() {
   const { data: checkIns = [] } = useQuery<any[]>({
     queryKey: ['/api/check-ins'],
     enabled: !!user,
+  });
+
+  const becomeCoachMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/become-coach', { 
+      businessName: 'My Coaching Business',
+      specialization: 'Life Coaching'
+    }),
+    onSuccess: () => {
+      toast({
+        title: "Success!",
+        description: "You are now a coach. Refreshing...",
+      });
+      setTimeout(() => window.location.reload(), 1000);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to become a coach. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const toggleDarkMode = () => {
@@ -107,6 +132,14 @@ export default function ClientPortalDashboardPage() {
                 <DropdownMenuItem data-testid="menu-profile">Profile</DropdownMenuItem>
                 <DropdownMenuItem data-testid="menu-settings">Settings</DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem 
+                  onClick={() => becomeCoachMutation.mutate()}
+                  disabled={becomeCoachMutation.isPending}
+                  data-testid="menu-become-coach"
+                >
+                  <Briefcase className="h-4 w-4 mr-2" />
+                  {becomeCoachMutation.isPending ? "Switching..." : "Become a Coach"}
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild data-testid="menu-logout">
                   <a href="/api/logout">Log out</a>
                 </DropdownMenuItem>
