@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { z } from "zod";
 import { insertGoalSchema, insertCheckInSchema } from "@shared/schema";
+import { generateAIResponse, streamAIResponse } from "./ai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -102,13 +103,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Coach profile not found" });
       }
 
-      const { email } = req.body;
+      const { userId: clientUserId } = req.body;
       
+      if (!clientUserId) {
+        return res.status(400).json({ message: "Client user ID is required" });
+      }
+
+      const existingUser = await storage.getUser(clientUserId);
+      if (!existingUser) {
+        return res.status(404).json({ message: "User not found. Client must have a CoachOS account first." });
+      }
+
+      const existingClient = await storage.getClient(clientUserId);
+      if (existingClient) {
+        return res.status(409).json({ message: "This user is already a client" });
+      }
+
       const client = await storage.createClient({
-        userId: email,
+        userId: clientUserId,
         coachId: coach.id,
-        status: 'pending',
+        status: 'active',
       });
+
+      await storage.updateUserRole(clientUserId, 'client');
 
       res.json(client);
     } catch (error) {
@@ -273,6 +290,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error creating check-in:", error);
       res.status(500).json({ message: "Failed to create check-in" });
+    }
+  });
+
+  app.get('/api/ai/conversation', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const client = await storage.getClient(userId);
+      
+      if (!client) {
+        return res.status(403).json({ message: "Client profile not found" });
+      }
+
+      const conversation = await storage.getAiConversation(client.id);
+      res.json(conversation || { messages: [] });
+    } catch (error) {
+      console.error("Error fetching AI conversation:", error);
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  app.post('/api/ai/chat', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const client = await storage.getClient(userId);
+      
+      if (!client) {
+        return res.status(403).json({ message: "Client profile not found" });
+      }
+
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      let conversation = await storage.getAiConversation(client.id);
+      let messages = conversation?.messages || [];
+
+      messages.push({ role: 'user', content: message });
+
+      const systemPrompt = `You are a supportive AI coaching companion. Your role is to help clients reflect on their goals, track their progress, and navigate challenges. Be empathetic, encouraging, and ask thoughtful questions to help them gain insights. Keep responses concise and actionable.`;
+
+      const aiResponse = await generateAIResponse(messages, systemPrompt);
+      messages.push({ role: 'assistant', content: aiResponse });
+
+      if (conversation) {
+        await storage.updateAiConversation(conversation.id, messages);
+      } else {
+        await storage.createAiConversation({
+          clientId: client.id,
+          coachId: client.coachId,
+          messages,
+        });
+      }
+
+      res.json({ message: aiResponse });
+    } catch (error) {
+      console.error("Error in AI chat:", error);
+      res.status(500).json({ message: "Failed to generate response" });
+    }
+  });
+
+  app.post('/api/ai/chat/stream', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const client = await storage.getClient(userId);
+      
+      if (!client) {
+        return res.status(403).json({ message: "Client profile not found" });
+      }
+
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      let conversation = await storage.getAiConversation(client.id);
+      let messages = conversation?.messages || [];
+
+      messages.push({ role: 'user', content: message });
+
+      const systemPrompt = `You are a supportive AI coaching companion. Your role is to help clients reflect on their goals, track their progress, and navigate challenges. Be empathetic, encouraging, and ask thoughtful questions to help them gain insights. Keep responses concise and actionable.`;
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      let fullResponse = '';
+
+      await streamAIResponse(messages, systemPrompt, (chunk) => {
+        fullResponse += chunk;
+        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+      });
+
+      messages.push({ role: 'assistant', content: fullResponse });
+
+      if (conversation) {
+        await storage.updateAiConversation(conversation.id, messages);
+      } else {
+        await storage.createAiConversation({
+          clientId: client.id,
+          coachId: client.coachId,
+          messages,
+        });
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error in AI chat stream:", error);
+      res.status(500).json({ message: "Failed to generate response" });
     }
   });
 
