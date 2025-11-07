@@ -820,7 +820,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
 
-      const validatedData = insertMessageSchema.parse(req.body);
+      const messageInputSchema = z.object({
+        recipientId: z.string(),
+        content: z.string(),
+      });
+      const validatedData = messageInputSchema.parse(req.body);
       
       let coachId: string;
       let isValidRecipient = false;

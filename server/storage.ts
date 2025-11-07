@@ -28,7 +28,7 @@ import {
   type Exercise,
   type InsertExercise,
 } from "@shared/schema";
-import { eq, and, or, desc } from "drizzle-orm";
+import { eq, and, or, desc, asc } from "drizzle-orm";
 
 export interface ClientWithMetrics {
   id: string;
