@@ -229,6 +229,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/client/overview', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const overview = await storage.getClientOverview(userId);
+      res.json(overview);
+    } catch (error) {
+      console.error("Error fetching client overview:", error);
+      res.status(500).json({ message: "Failed to fetch client overview" });
+    }
+  });
+
   app.post('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
