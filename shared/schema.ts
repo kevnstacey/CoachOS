@@ -48,6 +48,7 @@ export const goals = pgTable("goals", {
   title: text("title").notNull(),
   description: text("description"),
   priority: varchar("priority", { length: 50 }).default('medium'),
+  progress: integer("progress").default(0).notNull(),
   dueDate: timestamp("due_date"),
   completed: boolean("completed").default(false).notNull(),
   completedAt: timestamp("completed_at"),

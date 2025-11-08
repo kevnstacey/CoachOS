@@ -132,6 +132,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/client/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const conversations = await storage.getClientConversations(userId);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching client conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
   app.get('/api/conversations/:conversationId/messages', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -243,6 +260,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching client overview:", error);
       res.status(500).json({ message: "Failed to fetch client overview" });
+    }
+  });
+
+  app.get('/api/client/goals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const goals = await storage.getGoals(client.id);
+      res.json(goals);
+    } catch (error) {
+      console.error("Error fetching client goals:", error);
+      res.status(500).json({ message: "Failed to fetch goals" });
+    }
+  });
+
+  app.patch('/api/goals/:id/progress', isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { progress } = req.body;
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (typeof progress !== 'number' || progress < 0 || progress > 100) {
+        return res.status(400).json({ message: "Progress must be a number between 0 and 100" });
+      }
+
+      const existingGoal = await storage.getGoalById(id);
+      if (!existingGoal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+
+      if (user.role === 'client') {
+        const client = await storage.getClient(userId);
+        if (!client || existingGoal.clientId !== client.id) {
+          return res.status(403).json({ message: "You can only update your own goals" });
+        }
+      } else if (user.role === 'coach') {
+        const coach = await storage.getCoach(userId);
+        if (!coach || existingGoal.coachId !== coach.id) {
+          return res.status(403).json({ message: "You can only update goals for your clients" });
+        }
+      }
+
+      const updates: any = { progress };
+      if (progress === 100 && !existingGoal.completed) {
+        updates.completed = true;
+        updates.completedAt = new Date();
+      } else if (progress < 100 && existingGoal.completed) {
+        updates.completed = false;
+        updates.completedAt = null;
+      }
+
+      const updatedGoal = await storage.updateGoal(id, updates);
+      res.json(updatedGoal);
+    } catch (error) {
+      console.error("Error updating goal progress:", error);
+      res.status(500).json({ message: "Failed to update goal progress" });
     }
   });
 

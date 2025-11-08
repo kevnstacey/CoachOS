@@ -106,6 +106,16 @@ export interface IStorage {
     lastMessageTime: Date;
     unreadCount: number;
   }>>;
+  getClientConversations(clientUserId: string): Promise<Array<{
+    conversationId: string;
+    coachId: string;
+    coachUserId: string;
+    coachName: string;
+    coachEmail: string;
+    lastMessage: string;
+    lastMessageTime: Date;
+    unreadCount: number;
+  }>>;
   createMessage(message: InsertMessage): Promise<Message>;
   markMessageAsRead(id: string): Promise<Message | undefined>;
   markConversationAsRead(conversationId: string, userId: string): Promise<void>;
@@ -591,6 +601,62 @@ export class DatabaseStorage implements IStorage {
     return conversations
       .filter((c): c is NonNullable<typeof c> => c !== null)
       .sort((a, b) => b.lastMessageTime.getTime() - a.lastMessageTime.getTime());
+  }
+
+  async getClientConversations(clientUserId: string): Promise<Array<{
+    conversationId: string;
+    coachId: string;
+    coachUserId: string;
+    coachName: string;
+    coachEmail: string;
+    lastMessage: string;
+    lastMessageTime: Date;
+    unreadCount: number;
+  }>> {
+    const client = await this.getClient(clientUserId);
+    if (!client || !client.coachId) return [];
+    
+    const coach = await db.select().from(coaches).where(eq(coaches.id, client.coachId)).then(r => r[0]);
+    if (!coach) return [];
+    
+    const coachUser = await this.getUser(coach.userId);
+    if (!coachUser) return [];
+
+    const conversationId = this.generateConversationId(clientUserId, coach.userId);
+    
+    const conversationMessages = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(desc(messages.createdAt))
+      .limit(1);
+
+    const lastMsg = conversationMessages[0];
+    if (!lastMsg) return [];
+
+    const unreadMessages = await db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.read, false),
+          eq(messages.senderId, coach.userId)
+        )
+      );
+
+    const coachName = `${coachUser.firstName || ''} ${coachUser.lastName || ''}`.trim() || coachUser.email || 'Coach';
+
+    return [{
+      conversationId,
+      coachId: coach.id,
+      coachUserId: coach.userId,
+      coachName,
+      coachEmail: coachUser.email || '',
+      lastMessage: lastMsg.content,
+      lastMessageTime: lastMsg.createdAt,
+      unreadCount: unreadMessages.length,
+    }];
   }
 
   generateConversationId(userId1: string, userId2: string): string {

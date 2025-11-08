@@ -33,6 +33,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { ClientDashboard } from '@/components/ClientDashboard';
+import { ClientGoalsView } from '@/components/ClientGoalsView';
+import { ClientMessagesView } from '@/components/ClientMessagesView';
 
 const menuItems = [
   { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
@@ -156,23 +158,9 @@ export default function ClientPortalDashboardPage() {
           <main className="flex-1 overflow-hidden">
             {activeSection === 'dashboard' && <ClientDashboard />}
 
-            {activeSection === 'goals' && (
-              <div className="h-full overflow-auto p-6">
-                <div className="text-center py-12">
-                  <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">Goals view coming soon</p>
-                </div>
-              </div>
-            )}
+            {activeSection === 'goals' && <ClientGoalsView />}
 
-            {activeSection === 'messages' && (
-              <div className="h-full overflow-auto p-6">
-                <div className="text-center py-12">
-                  <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">Messages view coming soon</p>
-                </div>
-              </div>
-            )}
+            {activeSection === 'messages' && <ClientMessagesView />}
 
             {activeSection === 'check-ins' && (
               <div className="h-full overflow-auto p-6">
