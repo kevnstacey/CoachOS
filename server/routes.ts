@@ -334,6 +334,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/client/check-ins', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const limit = parseInt(req.query.limit as string) || 30;
+      const checkIns = await storage.getCheckIns(client.id, limit);
+      res.json(checkIns);
+    } catch (error) {
+      console.error("Error fetching client check-ins:", error);
+      res.status(500).json({ message: "Failed to fetch check-ins" });
+    }
+  });
+
+  app.post('/api/client/check-ins', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can submit check-ins" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const validatedData = insertCheckInSchema.parse(req.body);
+      
+      const checkIn = await storage.createCheckIn({
+        ...validatedData,
+        clientId: client.id,
+        coachId: client.coachId,
+      });
+
+      res.json(checkIn);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid check-in data", errors: error.errors });
+      }
+      console.error("Error creating check-in:", error);
+      res.status(500).json({ message: "Failed to create check-in" });
+    }
+  });
+
   app.post('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

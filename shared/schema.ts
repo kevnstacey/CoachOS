@@ -61,8 +61,11 @@ export const checkIns = pgTable("check_ins", {
   clientId: uuid("client_id").references(() => clients.id).notNull(),
   coachId: uuid("coach_id").references(() => coaches.id),
   mood: integer("mood").notNull(),
+  energy: integer("energy").notNull(),
   focus: integer("focus").notNull(),
-  notes: text("notes"),
+  progressNotes: text("progress_notes"),
+  challenges: text("challenges"),
+  gratitude: text("gratitude"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -145,6 +148,13 @@ export const insertCheckInSchema = createInsertSchema(checkIns).omit({
   createdAt: true,
   clientId: true,
   coachId: true,
+}).extend({
+  mood: z.number().int().min(1).max(10),
+  energy: z.number().int().min(1).max(10),
+  focus: z.number().int().min(1).max(10),
+  progressNotes: z.string().optional(),
+  challenges: z.string().optional(),
+  gratitude: z.string().optional(),
 });
 
 export const insertMessageSchema = createInsertSchema(messages).omit({
