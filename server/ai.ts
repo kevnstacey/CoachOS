@@ -17,7 +17,7 @@ export async function generateAIResponse(
     const lastMessage = conversationHistory[conversationHistory.length - 1];
     
     const response = await genAI.models.generateContent({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-flash",
       contents: [
         ...formattedHistory.slice(0, -1).map(msg => ({
           role: msg.role,
@@ -58,7 +58,7 @@ export async function streamAIResponse(
     const lastMessage = conversationHistory[conversationHistory.length - 1];
     
     const stream = await genAI.models.generateContentStream({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-flash",
       contents: [
         ...formattedHistory.slice(0, -1).map(msg => ({
           role: msg.role,

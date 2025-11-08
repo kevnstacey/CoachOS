@@ -371,6 +371,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Client not found" });
       }
 
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to submit check-ins" });
+      }
+
       const validatedData = insertCheckInSchema.parse(req.body);
       
       const checkIn = await storage.createCheckIn({
@@ -425,6 +429,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Client not found" });
       }
 
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to use AI companion" });
+      }
+
       const { message } = req.body;
       if (!message) {
         return res.status(400).json({ message: "Message is required" });
@@ -476,6 +484,10 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
       const client = await storage.getClient(userId);
       if (!client) {
         return res.status(404).json({ message: "Client not found" });
+      }
+
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to use AI companion" });
       }
 
       const { message } = req.body;
@@ -686,6 +698,10 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
         return res.status(403).json({ message: "Client profile not found" });
       }
 
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to create goals" });
+      }
+
       const validatedData = insertGoalSchema.parse(req.body);
       
       const goal = await storage.createGoal({
@@ -893,6 +909,10 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
         return res.status(403).json({ message: "Client profile not found" });
       }
 
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to use AI companion" });
+      }
+
       const { message } = req.body;
       if (!message) {
         return res.status(400).json({ message: "Message is required" });
@@ -932,6 +952,10 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
       
       if (!client) {
         return res.status(403).json({ message: "Client profile not found" });
+      }
+
+      if (!client.coachId) {
+        return res.status(400).json({ message: "Client must be assigned to a coach to use AI companion" });
       }
 
       const { message } = req.body;
@@ -1222,6 +1246,11 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
         if (!client) {
           return res.status(403).json({ message: "Client profile not found" });
         }
+        
+        if (!client.coachId) {
+          return res.status(400).json({ message: "Client must be assigned to a coach to send messages" });
+        }
+        
         coachId = client.coachId;
 
         const recipientCoach = await storage.getCoach(validatedData.recipientId);

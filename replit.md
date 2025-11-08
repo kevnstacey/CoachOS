@@ -6,7 +6,58 @@ CoachOS is a cloud-based, multi-tenant SaaS platform designed for professional c
 
 The platform emphasizes data isolation through multi-tenancy, real-time collaboration features, and AI-driven coaching assistance powered by Google's Gemini API.
 
-## Recent Changes (2025-11-07)
+## Recent Changes (2025-11-08)
+
+### Phase 2A Complete: Client Portal Foundation (Tasks #1-14) ✅
+
+**Client Portal Shell & Navigation (Task #1)**
+- Hash-based routing (#/client/dashboard, #/client/goals, #/client/messages, #/client/check-ins, #/client/ai-companion, #/client/resources)
+- Sidebar navigation with Shadcn UI components
+- Responsive layout with header, theme toggle, user dropdown
+- Comprehensive data-testid coverage for E2E testing
+
+**Dashboard & Overview (Tasks #2-3)**
+- Backend: GET /api/client/overview with aggregated stats (active goals, completed goals, check-in streak, unread messages)
+- Frontend: ClientDashboard with stats cards, progress visualization, quick actions, empty states
+- Real-time metrics fetched via React Query with loading skeletons
+
+**Goals Management (Tasks #4-5)**
+- Backend: GET /api/client/goals, PATCH /api/goals/:id/progress (auto-completes at 100%)
+- Frontend: ClientGoalsView with search, filtering (status/priority), progress sliders, goal cards with color-coded priorities
+- Proper validation ensuring client.coachId exists before goal creation
+
+**Check-Ins System (Tasks #8-9)**
+- Backend: POST /api/client/check-ins, GET /api/client/check-ins with mood/energy/focus (1-10 scales), progressNotes, challenges, gratitude
+- Frontend: ClientCheckInsView with slider inputs, color-coded metrics, submission form, check-in history with date grouping
+- Validation ensures client.coachId exists before submission
+
+**Messaging (Tasks #6-7)**
+- Backend: GET /api/client/conversations (reuses coach messaging infrastructure)
+- Frontend: ClientMessagesView reuses MessageThread component with client-specific metadata
+- Proper authorization ensuring clients only see coach conversations
+
+**AI Companion (Tasks #10-11)**
+- Backend: GET /api/client/ai/conversation, POST /api/client/ai/chat, POST /api/client/ai/chat/stream
+- Google Gemini 2.5-flash integration with streaming SSE responses
+- Frontend: ClientAICompanion with chat interface, conversation history, auto-scroll, optimistic updates
+- Validation ensures client.coachId exists before AI chat
+
+**Resource Library (Tasks #12-13)**
+- Database: resourceEngagement table for tracking assignments/completion
+- Backend: GET /api/client/resources, POST /api/client/resources/:id/view, POST /api/client/resources/:id/complete
+- Frontend: ClientResourcesView with stats, search, filtering (status/category), auto-mark as viewed, completion tracking
+- Bug fix: Corrected getClientResourcesWithEngagement to use proper client lookup
+
+**E2E Testing & Bug Fixes (Task #14)**
+- Comprehensive Playwright test covering authentication, dashboard, goals, check-ins, AI chat, resources, messaging
+- Bug Fix #1: Updated Gemini API from deprecated "gemini-1.5-flash" to "gemini-2.5-flash"
+- Bug Fix #2: Added comprehensive coachId validation to all client endpoints (check-ins, goals, messaging, AI chat) to prevent NULL constraint violations
+- All tests pass successfully with proper data setup
+
+**Known Limitation:**
+- Client records must be manually created by coaches via POST /api/clients before clients can use portal features
+- New users with role='client' without a coach assignment will receive clear 400 errors when attempting to use features
+- Planned for Phase 3: Automated client invitation/onboarding flow to eliminate manual coach assignment requirement
 
 ### Phase 1 Complete: Coach Dashboard Foundation (Tasks #1-12) ✅
 
