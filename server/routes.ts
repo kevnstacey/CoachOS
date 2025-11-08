@@ -389,6 +389,145 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/client/ai/conversation', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const conversation = await storage.getAiConversation(client.id);
+      res.json(conversation || { messages: [] });
+    } catch (error) {
+      console.error("Error fetching AI conversation:", error);
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  app.post('/api/client/ai/chat', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can use AI chat" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      let conversation = await storage.getAiConversation(client.id);
+      let messages = conversation?.messages || [];
+
+      messages.push({ role: 'user', content: message });
+
+      const systemPrompt = `You are a supportive AI coaching companion helping this client with their personal and professional development. Your role is to:
+- Help clients reflect on their goals and track progress
+- Provide encouragement and accountability
+- Ask thoughtful questions to deepen self-awareness
+- Suggest actionable next steps
+- Be empathetic, warm, and constructive
+
+Keep responses concise (2-3 paragraphs max) and conversational. Focus on empowering the client to find their own solutions through guided reflection.`;
+
+      const aiResponse = await generateAIResponse(messages, systemPrompt);
+      messages.push({ role: 'assistant', content: aiResponse });
+
+      if (conversation) {
+        await storage.updateAiConversation(conversation.id, messages);
+      } else {
+        await storage.createAiConversation({
+          clientId: client.id,
+          coachId: client.coachId,
+          messages,
+        });
+      }
+
+      res.json({ message: aiResponse });
+    } catch (error) {
+      console.error("Error in client AI chat:", error);
+      res.status(500).json({ message: "Failed to generate response" });
+    }
+  });
+
+  app.post('/api/client/ai/chat/stream', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can use AI chat" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      let conversation = await storage.getAiConversation(client.id);
+      let messages = conversation?.messages || [];
+
+      messages.push({ role: 'user', content: message });
+
+      const systemPrompt = `You are a supportive AI coaching companion helping this client with their personal and professional development. Your role is to:
+- Help clients reflect on their goals and track progress
+- Provide encouragement and accountability
+- Ask thoughtful questions to deepen self-awareness
+- Suggest actionable next steps
+- Be empathetic, warm, and constructive
+
+Keep responses concise (2-3 paragraphs max) and conversational. Focus on empowering the client to find their own solutions through guided reflection.`;
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      let fullResponse = '';
+
+      await streamAIResponse(messages, systemPrompt, (chunk) => {
+        fullResponse += chunk;
+        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+      });
+
+      messages.push({ role: 'assistant', content: fullResponse });
+
+      if (conversation) {
+        await storage.updateAiConversation(conversation.id, messages);
+      } else {
+        await storage.createAiConversation({
+          clientId: client.id,
+          coachId: client.coachId,
+          messages,
+        });
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error in client AI chat stream:", error);
+      res.status(500).json({ message: "Failed to generate response" });
+    }
+  });
+
   app.post('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

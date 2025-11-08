@@ -18,7 +18,6 @@ export async function generateAIResponse(
     
     const response = await genAI.models.generateContent({
       model: "gemini-1.5-flash",
-      systemInstruction: systemPrompt,
       contents: [
         ...formattedHistory.slice(0, -1).map(msg => ({
           role: msg.role,
@@ -30,6 +29,7 @@ export async function generateAIResponse(
         },
       ],
       config: {
+        systemInstruction: systemPrompt,
         maxOutputTokens: 1000,
         temperature: 0.9,
       },
@@ -59,7 +59,6 @@ export async function streamAIResponse(
     
     const stream = await genAI.models.generateContentStream({
       model: "gemini-1.5-flash",
-      systemInstruction: systemPrompt,
       contents: [
         ...formattedHistory.slice(0, -1).map(msg => ({
           role: msg.role,
@@ -71,6 +70,7 @@ export async function streamAIResponse(
         },
       ],
       config: {
+        systemInstruction: systemPrompt,
         maxOutputTokens: 1000,
         temperature: 0.9,
       },

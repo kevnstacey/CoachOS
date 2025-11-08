@@ -36,6 +36,7 @@ import { ClientDashboard } from '@/components/ClientDashboard';
 import { ClientGoalsView } from '@/components/ClientGoalsView';
 import { ClientMessagesView } from '@/components/ClientMessagesView';
 import { ClientCheckInsView } from '@/components/ClientCheckInsView';
+import { ClientAICompanion } from '@/components/ClientAICompanion';
 
 const menuItems = [
   { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
@@ -165,14 +166,7 @@ export default function ClientPortalDashboardPage() {
 
             {activeSection === 'check-ins' && <ClientCheckInsView />}
 
-            {activeSection === 'ai-companion' && (
-              <div className="h-full overflow-auto p-6">
-                <div className="text-center py-12">
-                  <Sparkles className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">AI Companion coming soon</p>
-                </div>
-              </div>
-            )}
+            {activeSection === 'ai-companion' && <ClientAICompanion />}
 
             {activeSection === 'resources' && (
               <div className="h-full overflow-auto p-6">
