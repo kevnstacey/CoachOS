@@ -528,6 +528,84 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
     }
   });
 
+  app.get('/api/client/resources', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const resources = await storage.getClientResourcesWithEngagement(client.id);
+      res.json(resources);
+    } catch (error) {
+      console.error("Error fetching client resources:", error);
+      res.status(500).json({ message: "Failed to fetch resources" });
+    }
+  });
+
+  app.post('/api/client/resources/:id/view', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const { id } = req.params;
+      const engagement = await storage.markResourceViewed(id, client.id);
+
+      if (!engagement) {
+        return res.status(404).json({ message: "Resource not found or not assigned to you" });
+      }
+
+      res.json(engagement);
+    } catch (error) {
+      console.error("Error marking resource as viewed:", error);
+      res.status(500).json({ message: "Failed to mark resource as viewed" });
+    }
+  });
+
+  app.post('/api/client/resources/:id/complete', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can access this endpoint" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const { id } = req.params;
+      const engagement = await storage.markResourceCompleted(id, client.id);
+
+      if (!engagement) {
+        return res.status(404).json({ message: "Resource not found or not assigned to you" });
+      }
+
+      res.json(engagement);
+    } catch (error) {
+      console.error("Error marking resource as completed:", error);
+      res.status(500).json({ message: "Failed to mark resource as completed" });
+    }
+  });
+
   app.post('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

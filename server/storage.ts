@@ -8,6 +8,7 @@ import {
   messages,
   aiConversations,
   resources,
+  resourceEngagement,
   exercises,
   type User,
   type UpsertUser,
@@ -25,6 +26,8 @@ import {
   type InsertAiConversation,
   type Resource,
   type InsertResource,
+  type ResourceEngagement,
+  type InsertResourceEngagement,
   type Exercise,
   type InsertExercise,
 } from "@shared/schema";
@@ -750,6 +753,55 @@ export class DatabaseStorage implements IStorage {
 
   async deleteResource(id: string): Promise<void> {
     await db.delete(resources).where(eq(resources.id, id));
+  }
+
+  async getClientResourcesWithEngagement(clientId: string): Promise<Array<Resource & { engagement: ResourceEngagement | null }>> {
+    const assignedResources = await db
+      .select({
+        resource: resources,
+        engagement: resourceEngagement,
+      })
+      .from(resourceEngagement)
+      .leftJoin(resources, eq(resourceEngagement.resourceId, resources.id))
+      .where(eq(resourceEngagement.clientId, clientId))
+      .orderBy(desc(resourceEngagement.assignedAt));
+
+    return assignedResources.map(row => ({
+      ...row.resource!,
+      engagement: row.engagement,
+    }));
+  }
+
+  async assignResourceToClient(resourceId: string, clientId: string, coachId: string): Promise<ResourceEngagement> {
+    const [engagement] = await db
+      .insert(resourceEngagement)
+      .values({ resourceId, clientId, coachId })
+      .returning();
+    return engagement;
+  }
+
+  async markResourceViewed(resourceId: string, clientId: string): Promise<ResourceEngagement | undefined> {
+    const [engagement] = await db
+      .update(resourceEngagement)
+      .set({ viewedAt: new Date() })
+      .where(and(
+        eq(resourceEngagement.resourceId, resourceId),
+        eq(resourceEngagement.clientId, clientId)
+      ))
+      .returning();
+    return engagement;
+  }
+
+  async markResourceCompleted(resourceId: string, clientId: string): Promise<ResourceEngagement | undefined> {
+    const [engagement] = await db
+      .update(resourceEngagement)
+      .set({ completedAt: new Date() })
+      .where(and(
+        eq(resourceEngagement.resourceId, resourceId),
+        eq(resourceEngagement.clientId, clientId)
+      ))
+      .returning();
+    return engagement;
   }
 
   async getExercises(coachId: string): Promise<Exercise[]> {

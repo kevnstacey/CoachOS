@@ -106,6 +106,19 @@ export const resources = pgTable("resources", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const resourceEngagement = pgTable("resource_engagement", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  resourceId: uuid("resource_id").references(() => resources.id).notNull(),
+  clientId: uuid("client_id").references(() => clients.id).notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+  viewedAt: timestamp("viewed_at"),
+  completedAt: timestamp("completed_at"),
+}, (table) => ({
+  resourceClientIdx: index("resource_engagement_resource_client_idx").on(table.resourceId, table.clientId),
+  clientIdx: index("resource_engagement_client_idx").on(table.clientId),
+}));
+
 export const exercises = pgTable("exercises", {
   id: uuid("id").primaryKey().defaultRandom(),
   coachId: uuid("coach_id").references(() => coaches.id).notNull(),
@@ -175,6 +188,13 @@ export const insertResourceSchema = createInsertSchema(resources).omit({
   updatedAt: true,
 });
 
+export const insertResourceEngagementSchema = createInsertSchema(resourceEngagement).omit({
+  id: true,
+  assignedAt: true,
+  viewedAt: true,
+  completedAt: true,
+});
+
 export const insertExerciseSchema = createInsertSchema(exercises).omit({
   id: true,
   createdAt: true,
@@ -204,6 +224,9 @@ export type AiConversation = typeof aiConversations.$inferSelect;
 
 export type InsertResource = z.infer<typeof insertResourceSchema>;
 export type Resource = typeof resources.$inferSelect;
+
+export type InsertResourceEngagement = z.infer<typeof insertResourceEngagementSchema>;
+export type ResourceEngagement = typeof resourceEngagement.$inferSelect;
 
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type Exercise = typeof exercises.$inferSelect;
