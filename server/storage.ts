@@ -68,6 +68,12 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   updateUserRole(id: string, role: string): Promise<User | undefined>;
+  updateUser(id: string, updates: Partial<{
+    firstName: string;
+    lastName: string;
+    phoneNumber: string;
+    bio: string;
+  }>): Promise<User | undefined>;
   
   getCoach(userId: string): Promise<Coach | undefined>;
   createCoach(coach: InsertCoach): Promise<Coach>;
@@ -178,6 +184,20 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db
       .update(users)
       .set({ role, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: string, updates: Partial<{
+    firstName: string;
+    lastName: string;
+    phoneNumber: string;
+    bio: string;
+  }>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ ...updates, updatedAt: new Date() })
       .where(eq(users.id, id))
       .returning();
     return user;

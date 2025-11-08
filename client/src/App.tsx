@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/Landing";
 import CoachDashboardPage from "@/pages/CoachDashboardPage";
 import ClientPortalDashboardPage from "@/pages/ClientPortalDashboardPage";
+import AcceptInvitationPage from "@/pages/AcceptInvitationPage";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -25,6 +26,7 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/accept-invitation" component={AcceptInvitationPage} />
       {!isAuthenticated ? (
         <Route path="/" component={Landing} />
       ) : isCoach ? (

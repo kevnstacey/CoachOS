@@ -68,6 +68,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch('/api/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const updates: Partial<{
+        firstName: string;
+        lastName: string;
+        phoneNumber: string;
+        bio: string;
+      }> = {};
+
+      if (req.body.firstName) updates.firstName = req.body.firstName;
+      if (req.body.lastName) updates.lastName = req.body.lastName;
+      if (req.body.phoneNumber !== undefined) updates.phoneNumber = req.body.phoneNumber;
+      if (req.body.bio !== undefined) updates.bio = req.body.bio;
+
+      const user = await storage.updateUser(userId, updates);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
   app.get('/api/clients', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -287,6 +316,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching client goals:", error);
       res.status(500).json({ message: "Failed to fetch goals" });
+    }
+  });
+
+  app.post('/api/client/goals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'client') {
+        return res.status(403).json({ message: "Only clients can create goals" });
+      }
+
+      const client = await storage.getClient(userId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      if (!client.coachId) {
+        return res.status(400).json({ message: "You must be assigned to a coach before creating goals" });
+      }
+
+      const validatedGoal = insertGoalSchema.parse({
+        ...req.body,
+        clientId: client.id,
+        coachId: client.coachId,
+      });
+
+      const goal = await storage.createGoal(validatedGoal);
+      res.json(goal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid goal data", errors: error.errors });
+      }
+      console.error("Error creating client goal:", error);
+      res.status(500).json({ message: "Failed to create goal" });
     }
   });
 
@@ -1271,6 +1335,61 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
     } catch (error) {
       console.error("Error fetching invitation:", error);
       res.status(500).json({ message: "Failed to fetch invitation" });
+    }
+  });
+
+  app.post('/api/invitations/:code/accept', isAuthenticated, async (req: any, res) => {
+    try {
+      const { code } = req.params;
+      const userId = req.user.claims.sub;
+      
+      const currentUser = await storage.getUser(userId);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const invitation = await storage.getInvitationByCode(code);
+      
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      if (invitation.status !== 'pending') {
+        return res.status(400).json({ message: "Invitation is no longer valid" });
+      }
+
+      if (new Date() > invitation.expiresAt) {
+        return res.status(400).json({ message: "Invitation has expired" });
+      }
+
+      if (currentUser.email !== invitation.email) {
+        return res.status(403).json({ message: "This invitation was sent to a different email address" });
+      }
+
+      const existingClient = await storage.getClient(userId);
+      if (existingClient && existingClient.coachId) {
+        return res.status(400).json({ message: "You are already assigned to a coach" });
+      }
+
+      await storage.updateUserRole(userId, 'client');
+
+      const client = await storage.createClient({
+        userId,
+        coachId: invitation.coachId,
+      });
+
+      await storage.updateInvitationStatus(invitation.id, 'accepted');
+
+      const coach = await storage.getCoachById(invitation.coachId);
+
+      res.json({ 
+        client, 
+        coach,
+        message: "Invitation accepted successfully" 
+      });
+    } catch (error) {
+      console.error("Error accepting invitation:", error);
+      res.status(500).json({ message: "Failed to accept invitation" });
     }
   });
 
