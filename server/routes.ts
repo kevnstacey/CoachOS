@@ -3,9 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { z } from "zod";
-import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema } from "@shared/schema";
+import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema, insertInvitationSchema } from "@shared/schema";
 import { generateAIResponse, streamAIResponse } from "./ai";
 import { setupWebSocket } from "./websocket";
+import crypto from "crypto";
+
+function generateInvitationCode(): string {
+  return crypto.randomBytes(16).toString('hex');
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -1192,6 +1197,109 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
     } catch (error) {
       console.error("Error deleting exercise:", error);
       res.status(500).json({ message: "Failed to delete exercise" });
+    }
+  });
+
+  app.post('/api/invitations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can send invitations" });
+      }
+
+      const invitationCode = generateInvitationCode();
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const validatedData = insertInvitationSchema.parse({
+        email: req.body.email,
+        invitationCode,
+        coachId: coach.id,
+        status: 'pending',
+        expiresAt,
+      });
+
+      const invitation = await storage.createInvitation(validatedData);
+
+      res.json(invitation);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid invitation data", errors: error.errors });
+      }
+      console.error("Error creating invitation:", error);
+      res.status(500).json({ message: "Failed to create invitation" });
+    }
+  });
+
+  app.get('/api/invitations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can view invitations" });
+      }
+
+      const invitations = await storage.getInvitationsByCoach(coach.id);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching invitations:", error);
+      res.status(500).json({ message: "Failed to fetch invitations" });
+    }
+  });
+
+  app.get('/api/invitations/code/:code', async (req: any, res) => {
+    try {
+      const { code } = req.params;
+      const invitation = await storage.getInvitationByCode(code);
+      
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      if (invitation.status !== 'pending') {
+        return res.status(400).json({ message: "Invitation is no longer valid" });
+      }
+
+      if (new Date() > invitation.expiresAt) {
+        return res.status(400).json({ message: "Invitation has expired" });
+      }
+
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error fetching invitation:", error);
+      res.status(500).json({ message: "Failed to fetch invitation" });
+    }
+  });
+
+  app.post('/api/invitations/:id/revoke', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can revoke invitations" });
+      }
+
+      const { id } = req.params;
+      const existingInvitation = await storage.getInvitationById(id);
+      
+      if (!existingInvitation || existingInvitation.coachId !== coach.id) {
+        return res.status(404).json({ message: "Invitation not found or does not belong to you" });
+      }
+
+      if (existingInvitation.status !== 'pending') {
+        return res.status(400).json({ message: "Only pending invitations can be revoked" });
+      }
+
+      const invitation = await storage.revokeInvitation(id);
+
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error revoking invitation:", error);
+      res.status(500).json({ message: "Failed to revoke invitation" });
     }
   });
 

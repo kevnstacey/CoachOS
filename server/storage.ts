@@ -10,6 +10,7 @@ import {
   resources,
   resourceEngagement,
   exercises,
+  invitations,
   type User,
   type UpsertUser,
   type Coach,
@@ -30,6 +31,8 @@ import {
   type InsertResourceEngagement,
   type Exercise,
   type InsertExercise,
+  type Invitation,
+  type InsertInvitation,
 } from "@shared/schema";
 import { eq, and, or, desc, asc } from "drizzle-orm";
 
@@ -138,6 +141,13 @@ export interface IStorage {
   createExercise(exercise: InsertExercise): Promise<Exercise>;
   updateExercise(id: string, updates: Partial<InsertExercise>): Promise<Exercise | undefined>;
   deleteExercise(id: string): Promise<void>;
+  
+  createInvitation(invitation: InsertInvitation): Promise<Invitation>;
+  getInvitationsByCoach(coachId: string): Promise<Invitation[]>;
+  getInvitationById(id: string): Promise<Invitation | undefined>;
+  getInvitationByCode(invitationCode: string): Promise<Invitation | undefined>;
+  updateInvitationStatus(id: string, status: string, acceptedAt?: Date): Promise<Invitation | undefined>;
+  revokeInvitation(id: string): Promise<Invitation | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -468,7 +478,7 @@ export class DatabaseStorage implements IStorage {
       coachId = coach.id;
     } else {
       const client = await this.getClient(userId);
-      if (!client) return [];
+      if (!client || !client.coachId) return [];
       coachId = client.coachId;
     }
 
@@ -832,6 +842,43 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExercise(id: string): Promise<void> {
     await db.delete(exercises).where(eq(exercises.id, id));
+  }
+  
+  async createInvitation(invitation: InsertInvitation): Promise<Invitation> {
+    const [newInvitation] = await db.insert(invitations).values(invitation).returning();
+    return newInvitation;
+  }
+  
+  async getInvitationsByCoach(coachId: string): Promise<Invitation[]> {
+    return await db.select().from(invitations).where(eq(invitations.coachId, coachId)).orderBy(desc(invitations.createdAt));
+  }
+  
+  async getInvitationById(id: string): Promise<Invitation | undefined> {
+    const [invitation] = await db.select().from(invitations).where(eq(invitations.id, id));
+    return invitation;
+  }
+  
+  async getInvitationByCode(invitationCode: string): Promise<Invitation | undefined> {
+    const [invitation] = await db.select().from(invitations).where(eq(invitations.invitationCode, invitationCode));
+    return invitation;
+  }
+  
+  async updateInvitationStatus(id: string, status: string, acceptedAt?: Date): Promise<Invitation | undefined> {
+    const [updated] = await db
+      .update(invitations)
+      .set({ status, acceptedAt: acceptedAt || null })
+      .where(eq(invitations.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async revokeInvitation(id: string): Promise<Invitation | undefined> {
+    const [revoked] = await db
+      .update(invitations)
+      .set({ status: 'revoked', revokedAt: new Date() })
+      .where(eq(invitations.id, id))
+      .returning();
+    return revoked;
   }
 }
 

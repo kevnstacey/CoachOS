@@ -133,6 +133,22 @@ export const exercises = pgTable("exercises", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  invitationCode: varchar("invitation_code", { length: 100 }).notNull().unique(),
+  status: varchar("status", { length: 50 }).notNull().default('pending'),
+  expiresAt: timestamp("expires_at").notNull(),
+  acceptedAt: timestamp("accepted_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  codeIdx: index("invitations_code_idx").on(table.invitationCode),
+  coachIdx: index("invitations_coach_idx").on(table.coachId),
+  emailIdx: index("invitations_email_idx").on(table.email),
+}));
+
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
   updatedAt: true,
@@ -201,6 +217,15 @@ export const insertExerciseSchema = createInsertSchema(exercises).omit({
   updatedAt: true,
 });
 
+export const insertInvitationSchema = createInsertSchema(invitations).omit({
+  id: true,
+  createdAt: true,
+  acceptedAt: true,
+  revokedAt: true,
+}).extend({
+  email: z.string().email('Valid email is required'),
+});
+
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -230,3 +255,6 @@ export type ResourceEngagement = typeof resourceEngagement.$inferSelect;
 
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type Exercise = typeof exercises.$inferSelect;
+
+export type InsertInvitation = z.infer<typeof insertInvitationSchema>;
+export type Invitation = typeof invitations.$inferSelect;

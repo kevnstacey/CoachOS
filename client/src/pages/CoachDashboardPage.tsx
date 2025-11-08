@@ -24,6 +24,7 @@ import {
   BarChart3,
   Moon,
   Sun,
+  Mail,
 } from 'lucide-react';
 import ResourcesSection from '@/components/ResourcesSection';
 import ExerciseLibrarySection from '@/components/ExerciseLibrarySection';
@@ -31,6 +32,7 @@ import CoachClientsView from '@/components/CoachClientsView';
 import { CoachGoalsView } from '@/components/CoachGoalsView';
 import { CoachMessagesView } from '@/components/CoachMessagesView';
 import { CoachOverview } from '@/components/CoachOverview';
+import CoachInvitationsView from '@/components/CoachInvitationsView';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +47,7 @@ const menuItems = [
   { title: 'Clients', icon: Users, url: '#clients' },
   { title: 'Goals', icon: Target, url: '#goals' },
   { title: 'Messages', icon: MessageSquare, url: '#messages' },
+  { title: 'Invitations', icon: Mail, url: '#invitations' },
   { title: 'Resources', icon: BookOpen, url: '#resources' },
   { title: 'Exercises', icon: Sparkles, url: '#exercises' },
   { title: 'Settings', icon: Settings, url: '#settings' },
@@ -125,6 +128,7 @@ export default function CoachDashboardPage() {
                 {activeSection === 'clients' && 'Client Roster'}
                 {activeSection === 'goals' && 'Goals'}
                 {activeSection === 'messages' && 'Messages'}
+                {activeSection === 'invitations' && 'Invitations'}
                 {activeSection === 'resources' && 'Knowledge Base'}
                 {activeSection === 'exercises' && 'Exercise Library'}
                 {activeSection === 'settings' && 'Settings'}
@@ -162,12 +166,14 @@ export default function CoachDashboardPage() {
             </div>
           </header>
 
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 overflow-auto p-6">
             {activeSection === 'dashboard' && <CoachOverview />}
 
             {activeSection === 'clients' && <CoachClientsView />}
 
             {activeSection === 'goals' && <CoachGoalsView />}
+
+            {activeSection === 'invitations' && <CoachInvitationsView />}
 
             {activeSection === 'resources' && <ResourcesSection />}
 
