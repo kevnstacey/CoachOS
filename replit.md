@@ -3,6 +3,15 @@
 ## Overview
 CoachOS is a cloud-based, multi-tenant SaaS platform designed to empower professional coaches and their clients. It features a dual-interface architecture: a comprehensive management dashboard for coaches to manage clients, track progress, and utilize AI-powered insights, and a simplified client portal for engaging with goals, resources, and an AI companion for self-reflection. The platform prioritizes data isolation, real-time collaboration, and AI-driven coaching assistance.
 
+### Recent Updates (November 2025)
+**Phase 2B Completed - Advanced Features:**
+- Client Invitation System: Coaches can invite clients via email with unique invitation codes, track invite status (pending/accepted/expired), and manage invitations with resend/revoke capabilities
+- Client Onboarding: New clients accept invitations, complete profile setup wizard, set initial goals, and are automatically assigned to their coach
+- Exercise Assignment System: Coaches can assign exercises from their library to specific clients, track completion status, and monitor engagement
+- Client Exercise Portal: Clients view assigned exercises, mark them as completed, track progress, and filter by status
+- AI Session Preparation: Coaches generate AI-powered insights before client meetings, analyzing goals, check-ins, messages, and exercises to surface progress summaries, emotional wellbeing, wins, challenges, and suggested discussion topics
+- Session Prep UI: Dialog-based interface for coaches to generate and review AI insights, with regenerate capability and organized display of coaching recommendations
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
