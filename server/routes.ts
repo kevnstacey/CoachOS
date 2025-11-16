@@ -296,12 +296,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized access to client data" });
       }
 
-      const user = await storage.getUserById(client.userId);
+      const user = await storage.getUser(client.userId);
       if (!user) {
         return res.status(404).json({ message: "Client user not found" });
       }
 
-      const coachUser = await storage.getUserById(coach.userId);
+      const coachUser = await storage.getUser(coach.userId);
       if (!coachUser) {
         return res.status(404).json({ message: "Coach user not found" });
       }
@@ -333,12 +333,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         goals: goals.map(g => ({
           title: g.title,
           description: g.description,
-          status: g.status,
+          completed: g.completed,
           progress: g.progress,
           priority: g.priority,
         })),
         checkIns: checkIns.map(c => ({
-          date: c.date,
+          createdAt: c.createdAt,
           mood: c.mood,
           energy: c.energy,
           focus: c.focus,
@@ -356,6 +356,215 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating session prep:", error);
       res.status(500).json({ message: "Failed to generate session prep insights" });
+    }
+  });
+
+  app.get('/api/coach/sessions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'coach') {
+        return res.status(403).json({ message: "Only coaches can access this endpoint" });
+      }
+
+      const coach = await storage.getCoach(userId);
+      if (!coach) {
+        return res.status(404).json({ message: "Coach not found" });
+      }
+
+      const sessions = await storage.getStrategySessions(coach.id);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching strategy sessions:", error);
+      res.status(500).json({ message: "Failed to fetch sessions" });
+    }
+  });
+
+  app.post('/api/coach/sessions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'coach') {
+        return res.status(403).json({ message: "Only coaches can create sessions" });
+      }
+
+      const coach = await storage.getCoach(userId);
+      if (!coach) {
+        return res.status(404).json({ message: "Coach not found" });
+      }
+
+      const { insertStrategySessionSchema } = await import("@shared/schema");
+      const validatedData = insertStrategySessionSchema.parse(req.body);
+
+      const client = await storage.getClientById(validatedData.clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Client does not belong to this coach" });
+      }
+
+      const session = await storage.createStrategySession({
+        ...validatedData,
+        coachId: coach.id,
+      });
+
+      res.status(201).json(session);
+    } catch (error: any) {
+      console.error("Error creating strategy session:", error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid session data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create session" });
+    }
+  });
+
+  app.get('/api/coach/sessions/:sessionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'coach') {
+        return res.status(403).json({ message: "Only coaches can access this endpoint" });
+      }
+
+      const coach = await storage.getCoach(userId);
+      if (!coach) {
+        return res.status(404).json({ message: "Coach not found" });
+      }
+
+      const session = await storage.getStrategySessionById(req.params.sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      if (session.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized to access this session" });
+      }
+
+      res.json(session);
+    } catch (error) {
+      console.error("Error fetching strategy session:", error);
+      res.status(500).json({ message: "Failed to fetch session" });
+    }
+  });
+
+  app.patch('/api/coach/sessions/:sessionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'coach') {
+        return res.status(403).json({ message: "Only coaches can update sessions" });
+      }
+
+      const coach = await storage.getCoach(userId);
+      if (!coach) {
+        return res.status(404).json({ message: "Coach not found" });
+      }
+
+      const session = await storage.getStrategySessionById(req.params.sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      if (session.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized to update this session" });
+      }
+
+      const { insertStrategySessionSchema } = await import("@shared/schema");
+      const validatedData = insertStrategySessionSchema.partial().parse(req.body);
+
+      const updated = await storage.updateStrategySession(req.params.sessionId, validatedData);
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating strategy session:", error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid session data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update session" });
+    }
+  });
+
+  app.delete('/api/coach/sessions/:sessionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || user.role !== 'coach') {
+        return res.status(403).json({ message: "Only coaches can delete sessions" });
+      }
+
+      const coach = await storage.getCoach(userId);
+      if (!coach) {
+        return res.status(404).json({ message: "Coach not found" });
+      }
+
+      const session = await storage.getStrategySessionById(req.params.sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      if (session.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized to delete this session" });
+      }
+
+      await storage.deleteStrategySession(req.params.sessionId);
+      res.json({ message: "Session deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting strategy session:", error);
+      res.status(500).json({ message: "Failed to delete session" });
+    }
+  });
+
+  app.post('/api/coach/sessions/:sessionId/analyze', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const { sessionId } = req.params;
+      
+      const session = await storage.getStrategySessionById(sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      if (session.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized access to session" });
+      }
+
+      const client = await storage.getClientById(session.clientId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      const user = await storage.getUser(client.userId);
+      if (!user) {
+        return res.status(404).json({ message: "Client user not found" });
+      }
+
+      const analysisData: import('./ai').SessionAnalysisData = {
+        sessionTitle: session.title,
+        clientName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Client',
+        sessionDate: session.scheduledAt,
+        duration: session.duration,
+        notes: session.notes,
+        outcomes: session.outcomes,
+      };
+
+      const analysis = await import('./ai').then(m => m.generateSessionAnalysis(analysisData));
+      
+      await storage.updateStrategySession(sessionId, {
+        aiAnalysis: analysis,
+      });
+
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error generating session analysis:", error);
+      res.status(500).json({ message: "Failed to generate session analysis" });
     }
   });
 

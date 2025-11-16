@@ -26,6 +26,7 @@ import {
   Moon,
   Sun,
   Mail,
+  Calendar,
 } from 'lucide-react';
 import ResourcesSection from '@/components/ResourcesSection';
 import CoachExercisesView from '@/components/CoachExercisesView';
@@ -34,6 +35,7 @@ import { CoachGoalsView } from '@/components/CoachGoalsView';
 import { CoachMessagesView } from '@/components/CoachMessagesView';
 import { CoachOverview } from '@/components/CoachOverview';
 import CoachInvitationsView from '@/components/CoachInvitationsView';
+import CoachSessionsView from '@/components/CoachSessionsView';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +48,7 @@ import { useAuth } from '@/hooks/useAuth';
 const menuItems = [
   { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
   { title: 'Clients', icon: Users, url: '#clients' },
+  { title: 'Sessions', icon: Calendar, url: '#sessions' },
   { title: 'Goals', icon: Target, url: '#goals' },
   { title: 'Messages', icon: MessageSquare, url: '#messages' },
   { title: 'Invitations', icon: Mail, url: '#invitations' },
@@ -127,6 +130,7 @@ export default function CoachDashboardPage() {
               <h1 className="text-2xl font-bold">
                 {activeSection === 'dashboard' && 'Dashboard'}
                 {activeSection === 'clients' && 'Client Roster'}
+                {activeSection === 'sessions' && 'Strategy Sessions'}
                 {activeSection === 'goals' && 'Goals'}
                 {activeSection === 'messages' && 'Messages'}
                 {activeSection === 'invitations' && 'Invitations'}
@@ -171,6 +175,8 @@ export default function CoachDashboardPage() {
             {activeSection === 'dashboard' && <CoachOverview />}
 
             {activeSection === 'clients' && <CoachClientsView />}
+
+            {activeSection === 'sessions' && <CoachSessionsView />}
 
             {activeSection === 'goals' && <CoachGoalsView />}
 

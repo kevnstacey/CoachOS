@@ -167,6 +167,34 @@ export const invitations = pgTable("invitations", {
   emailIdx: index("invitations_email_idx").on(table.email),
 }));
 
+export const strategySessions = pgTable("strategy_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id").references(() => clients.id).notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  duration: integer("duration").notNull().default(60),
+  status: varchar("status", { length: 50 }).notNull().default('scheduled'),
+  notes: text("notes"),
+  outcomes: text("outcomes"),
+  actionItems: jsonb("action_items").$type<Array<{ id: string; description: string; completed: boolean; dueDate?: string }>>(),
+  aiAnalysis: jsonb("ai_analysis").$type<{
+    summary?: string;
+    keyInsights?: string[];
+    followUpActions?: string[];
+    emotionalTone?: string;
+    progressIndicators?: string[];
+  }>(),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  clientIdx: index("strategy_sessions_client_idx").on(table.clientId),
+  coachIdx: index("strategy_sessions_coach_idx").on(table.coachId),
+  scheduledAtIdx: index("strategy_sessions_scheduled_at_idx").on(table.scheduledAt),
+  statusIdx: index("strategy_sessions_status_idx").on(table.status),
+}));
+
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
   updatedAt: true,
@@ -250,6 +278,19 @@ export const insertInvitationSchema = createInsertSchema(invitations).omit({
   email: z.string().email('Valid email is required'),
 });
 
+export const insertStrategySessionSchema = createInsertSchema(strategySessions).omit({
+  id: true,
+  coachId: true,
+  createdAt: true,
+  updatedAt: true,
+  completedAt: true,
+}).extend({
+  title: z.string().min(1, 'Title is required'),
+  scheduledAt: z.coerce.date(),
+  duration: z.number().int().min(15).max(240).default(60),
+  status: z.enum(['scheduled', 'in_progress', 'completed', 'cancelled']).default('scheduled'),
+});
+
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -285,3 +326,6 @@ export type ExerciseAssignment = typeof exerciseAssignments.$inferSelect;
 
 export type InsertInvitation = z.infer<typeof insertInvitationSchema>;
 export type Invitation = typeof invitations.$inferSelect;
+
+export type InsertStrategySession = z.infer<typeof insertStrategySessionSchema>;
+export type StrategySession = typeof strategySessions.$inferSelect;

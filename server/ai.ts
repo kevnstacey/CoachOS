@@ -92,12 +92,12 @@ export type SessionPrepData = {
   goals: Array<{
     title: string;
     description: string | null;
-    status: string;
+    completed: boolean;
     progress: number;
-    priority: string;
+    priority: string | null;
   }>;
   checkIns: Array<{
-    date: Date;
+    createdAt: Date;
     mood: number;
     energy: number;
     focus: number;
@@ -153,10 +153,10 @@ Be specific, actionable, and focus on what will help the coach provide the best 
 CLIENT: ${data.clientName}
 
 ACTIVE GOALS (${data.goals.length}):
-${data.goals.map(g => `- ${g.title} (${g.status}, ${g.progress}% complete, priority: ${g.priority})${g.description ? '\n  ' + g.description : ''}`).join('\n')}
+${data.goals.map(g => `- ${g.title} (${g.completed ? 'completed' : 'active'}, ${g.progress}% complete, priority: ${g.priority || 'medium'})${g.description ? '\n  ' + g.description : ''}`).join('\n')}
 
 RECENT CHECK-INS (${data.checkIns.length}):
-${data.checkIns.slice(0, 5).map(c => `- ${c.date.toISOString().split('T')[0]}: Mood ${c.mood}/10, Energy ${c.energy}/10, Focus ${c.focus}/10
+${data.checkIns.slice(0, 5).map(c => `- ${c.createdAt.toISOString().split('T')[0]}: Mood ${c.mood}/10, Energy ${c.energy}/10, Focus ${c.focus}/10
   ${c.progressNotes ? 'Progress: ' + c.progressNotes : ''}
   ${c.challenges ? 'Challenges: ' + c.challenges : ''}
   ${c.gratitude ? 'Gratitude: ' + c.gratitude : ''}`).join('\n')}
@@ -192,5 +192,88 @@ Provide structured JSON insights for the upcoming coaching session.`;
   } catch (error) {
     console.error("Error generating session prep insights:", error);
     throw new Error("Failed to generate session insights");
+  }
+}
+
+export type SessionAnalysisData = {
+  sessionTitle: string;
+  clientName: string;
+  sessionDate: Date;
+  duration: number;
+  notes: string | null;
+  outcomes: string | null;
+};
+
+export type SessionAnalysis = {
+  summary: string;
+  keyInsights: string[];
+  followUpActions: string[];
+  emotionalTone: string;
+  progressIndicators: string[];
+};
+
+export async function generateSessionAnalysis(
+  data: SessionAnalysisData
+): Promise<SessionAnalysis> {
+  try {
+    const systemPrompt = `You are an expert executive coach AI assistant analyzing a coaching session that just concluded.
+
+Your task is to analyze the session notes and outcomes to provide actionable insights for the coach.
+
+Focus on:
+1. Key themes and patterns from the session
+2. Client's emotional state and engagement
+3. Progress indicators and breakthroughs
+4. Follow-up actions and next steps
+5. Areas requiring attention
+
+Provide your response in JSON format with these keys:
+- summary: A brief 2-3 sentence overview of the session
+- keyInsights: Array of 3-5 important insights or observations from the session
+- followUpActions: Array of 3-5 specific follow-up actions for the coach or client
+- emotionalTone: A brief assessment of the client's emotional state during the session
+- progressIndicators: Array of 2-4 signs of progress or areas of growth observed
+
+Be specific, actionable, and supportive in your analysis.`;
+
+    const userPrompt = `Analyze this coaching session and provide insights:
+
+SESSION: ${data.sessionTitle}
+CLIENT: ${data.clientName}
+DATE: ${data.sessionDate.toISOString().split('T')[0]}
+DURATION: ${data.duration} minutes
+
+SESSION NOTES:
+${data.notes || 'No notes recorded'}
+
+OUTCOMES & ACTION ITEMS:
+${data.outcomes || 'No outcomes recorded'}
+
+Provide structured JSON analysis of this coaching session.`;
+
+    const response = await genAI.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userPrompt }],
+        },
+      ],
+      config: {
+        systemInstruction: systemPrompt,
+        maxOutputTokens: 1500,
+        temperature: 0.7,
+        responseMimeType: "application/json",
+      },
+    });
+
+    const text = response.text || '{}';
+    const cleanedText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    const analysis: SessionAnalysis = JSON.parse(cleanedText);
+
+    return analysis;
+  } catch (error) {
+    console.error("Error generating session analysis:", error);
+    throw new Error("Failed to generate session analysis");
   }
 }

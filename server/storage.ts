@@ -12,6 +12,7 @@ import {
   exercises,
   exerciseAssignments,
   invitations,
+  strategySessions,
   type User,
   type UpsertUser,
   type Coach,
@@ -36,6 +37,8 @@ import {
   type InsertExerciseAssignment,
   type Invitation,
   type InsertInvitation,
+  type StrategySession,
+  type InsertStrategySession,
 } from "@shared/schema";
 import { eq, and, or, desc, asc } from "drizzle-orm";
 
@@ -164,6 +167,14 @@ export interface IStorage {
   getInvitationByCode(invitationCode: string): Promise<Invitation | undefined>;
   updateInvitationStatus(id: string, status: string, acceptedAt?: Date): Promise<Invitation | undefined>;
   revokeInvitation(id: string): Promise<Invitation | undefined>;
+  
+  getStrategySessions(coachId: string): Promise<StrategySession[]>;
+  getStrategySessionsByClient(clientId: string): Promise<StrategySession[]>;
+  getStrategySessionById(id: string): Promise<StrategySession | undefined>;
+  createStrategySession(session: InsertStrategySession): Promise<StrategySession>;
+  updateStrategySession(id: string, updates: Partial<InsertStrategySession>): Promise<StrategySession | undefined>;
+  updateStrategySessionStatus(id: string, status: string, completedAt?: Date): Promise<StrategySession | undefined>;
+  deleteStrategySession(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -966,6 +977,57 @@ export class DatabaseStorage implements IStorage {
       .where(eq(invitations.id, id))
       .returning();
     return revoked;
+  }
+  
+  async getStrategySessions(coachId: string): Promise<StrategySession[]> {
+    return await db
+      .select()
+      .from(strategySessions)
+      .where(eq(strategySessions.coachId, coachId))
+      .orderBy(desc(strategySessions.scheduledAt));
+  }
+  
+  async getStrategySessionsByClient(clientId: string): Promise<StrategySession[]> {
+    return await db
+      .select()
+      .from(strategySessions)
+      .where(eq(strategySessions.clientId, clientId))
+      .orderBy(desc(strategySessions.scheduledAt));
+  }
+  
+  async getStrategySessionById(id: string): Promise<StrategySession | undefined> {
+    const [session] = await db
+      .select()
+      .from(strategySessions)
+      .where(eq(strategySessions.id, id));
+    return session;
+  }
+  
+  async createStrategySession(sessionData: InsertStrategySession): Promise<StrategySession> {
+    const [session] = await db.insert(strategySessions).values(sessionData).returning();
+    return session;
+  }
+  
+  async updateStrategySession(id: string, updates: Partial<InsertStrategySession>): Promise<StrategySession | undefined> {
+    const [updated] = await db
+      .update(strategySessions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(strategySessions.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async updateStrategySessionStatus(id: string, status: string, completedAt?: Date): Promise<StrategySession | undefined> {
+    const [updated] = await db
+      .update(strategySessions)
+      .set({ status, completedAt: completedAt || null, updatedAt: new Date() })
+      .where(eq(strategySessions.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteStrategySession(id: string): Promise<void> {
+    await db.delete(strategySessions).where(eq(strategySessions.id, id));
   }
 }
 
