@@ -32,10 +32,12 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { insertExerciseSchema, type Exercise } from '@shared/schema';
-import { Dumbbell, Plus, Edit, Trash2, Search } from 'lucide-react';
+import { Dumbbell, Plus, Edit, Trash2, Search, FileText, X, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { z } from 'zod';
+import { ObjectUploader } from '@/components/ObjectUploader';
+import type { UploadResult } from '@uppy/core';
 
 const exerciseFormSchema = insertExerciseSchema.extend({
   category: z.string().min(1, 'Category is required'),
@@ -48,6 +50,7 @@ export default function ExerciseLibrarySection() {
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [attachments, setAttachments] = useState<Array<{ fileName: string; fileUrl: string; fileSize?: number; fileType?: string }>>([]);
   const { toast } = useToast();
 
   const { data: exercises = [], isLoading } = useQuery<Exercise[]>({
@@ -126,15 +129,21 @@ export default function ExerciseLibrarySection() {
   });
 
   const handleSubmit = (data: ExerciseFormData) => {
+    const exerciseData = {
+      ...data,
+      attachments: attachments.length > 0 ? attachments : null,
+    };
+    
     if (editingExercise) {
-      updateMutation.mutate({ id: editingExercise.id, data });
+      updateMutation.mutate({ id: editingExercise.id, data: exerciseData });
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(exerciseData);
     }
   };
 
   const handleEdit = (exercise: Exercise) => {
     setEditingExercise(exercise);
+    setAttachments(exercise.attachments || []);
     form.reset({
       title: exercise.title,
       description: exercise.description || '',
@@ -143,6 +152,49 @@ export default function ExerciseLibrarySection() {
       instructions: exercise.instructions || '',
       videoUrl: exercise.videoUrl || '',
     });
+  };
+
+  const handleGetUploadParameters = async () => {
+    const response = await apiRequest('/api/objects/upload', 'POST');
+    return {
+      method: 'PUT' as const,
+      url: response.uploadURL,
+    };
+  };
+
+  const handleUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+    for (const file of result.successful) {
+      try {
+        const response = await apiRequest('/api/attachments', 'PUT', {
+          fileURL: file.uploadURL,
+          fileName: file.name,
+          fileSize: file.size,
+          fileType: file.type,
+        });
+        
+        setAttachments(prev => [...prev, {
+          fileName: response.fileName,
+          fileUrl: response.objectPath,
+          fileSize: response.fileSize,
+          fileType: response.fileType,
+        }]);
+
+        toast({
+          title: 'File uploaded',
+          description: `${file.name} has been uploaded successfully.`,
+        });
+      } catch (error) {
+        toast({
+          title: 'Upload failed',
+          description: `Failed to upload ${file.name}. Please try again.`,
+          variant: 'destructive',
+        });
+      }
+    }
+  };
+
+  const handleRemoveAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleDelete = (id: string) => {
@@ -181,6 +233,7 @@ export default function ExerciseLibrarySection() {
           if (!open) {
             setIsCreateOpen(false);
             setEditingExercise(null);
+            setAttachments([]);
             form.reset();
           }
         }}>
@@ -297,6 +350,48 @@ export default function ExerciseLibrarySection() {
                     </FormItem>
                   )}
                 />
+
+                <div className="space-y-2">
+                  <FormLabel>Attachments (optional)</FormLabel>
+                  <div className="space-y-2">
+                    {attachments.map((attachment, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between p-2 border rounded-md"
+                        data-testid={`attachment-${index}`}
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          <span className="text-sm truncate">{attachment.fileName}</span>
+                          {attachment.fileSize && (
+                            <span className="text-xs text-muted-foreground">
+                              ({(attachment.fileSize / 1024).toFixed(1)} KB)
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveAttachment(index)}
+                          data-testid={`button-remove-attachment-${index}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    <ObjectUploader
+                      maxNumberOfFiles={5}
+                      maxFileSize={10485760}
+                      onGetUploadParameters={handleGetUploadParameters}
+                      onComplete={handleUploadComplete}
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload Files
+                    </ObjectUploader>
+                  </div>
+                </div>
+
                 <DialogFooter>
                   <Button
                     type="button"
@@ -304,6 +399,7 @@ export default function ExerciseLibrarySection() {
                     onClick={() => {
                       setIsCreateOpen(false);
                       setEditingExercise(null);
+                      setAttachments([]);
                       form.reset();
                     }}
                     data-testid="button-cancel-exercise"
