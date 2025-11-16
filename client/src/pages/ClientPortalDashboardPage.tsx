@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useRoute, Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import {
   SidebarProvider,
@@ -42,30 +43,22 @@ import { ClientResourcesView } from '@/components/ClientResourcesView';
 import ClientExercisesView from '@/components/ClientExercisesView';
 
 const menuItems = [
-  { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
-  { title: 'Goals', icon: Target, url: '#goals' },
-  { title: 'Messages', icon: MessageSquare, url: '#messages' },
-  { title: 'Check-Ins', icon: Heart, url: '#check-ins' },
-  { title: 'AI Companion', icon: Sparkles, url: '#ai-companion' },
-  { title: 'Resources', icon: BookOpen, url: '#resources' },
-  { title: 'Exercises', icon: Dumbbell, url: '#exercises' },
+  { title: 'Dashboard', icon: BarChart3, url: '/client/dashboard' },
+  { title: 'Goals', icon: Target, url: '/client/goals' },
+  { title: 'Messages', icon: MessageSquare, url: '/client/messages' },
+  { title: 'Check-Ins', icon: Heart, url: '/client/check-ins' },
+  { title: 'AI Companion', icon: Sparkles, url: '/client/ai-companion' },
+  { title: 'Resources', icon: BookOpen, url: '/client/resources' },
+  { title: 'Exercises', icon: Dumbbell, url: '/client/exercises' },
 ];
 
 export default function ClientPortalDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeSection, setActiveSection] = useState('dashboard');
+  const [match, params] = useRoute('/client/:section');
+  const activeSection = params?.section || 'dashboard';
   const { user } = useAuth();
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.slice(1) || 'dashboard';
-      setActiveSection(hash);
-    };
-
-    handleHashChange();
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  
+  console.log('[ClientDashboard] Render - match:', match, 'params:', params, 'activeSection:', activeSection, 'window.location.pathname:', window.location.pathname);
 
   const toggleDarkMode = () => {
     setDarkMode(!darkMode);
@@ -104,10 +97,10 @@ export default function ClientPortalDashboardPage() {
                   {menuItems.map((item) => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton asChild>
-                        <a href={item.url} data-testid={`link-${item.title.toLowerCase().replace(' ', '-')}`}>
+                        <Link href={item.url} data-testid={`link-${item.title.toLowerCase().replace(' ', '-')}`}>
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
-                        </a>
+                        </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}

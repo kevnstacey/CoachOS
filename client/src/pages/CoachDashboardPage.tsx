@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useRoute, Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import {
   SidebarProvider,
@@ -46,32 +47,24 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 
 const menuItems = [
-  { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
-  { title: 'Clients', icon: Users, url: '#clients' },
-  { title: 'Sessions', icon: Calendar, url: '#sessions' },
-  { title: 'Goals', icon: Target, url: '#goals' },
-  { title: 'Messages', icon: MessageSquare, url: '#messages' },
-  { title: 'Invitations', icon: Mail, url: '#invitations' },
-  { title: 'Resources', icon: BookOpen, url: '#resources' },
-  { title: 'Exercises', icon: Dumbbell, url: '#exercises' },
-  { title: 'Settings', icon: Settings, url: '#settings' },
+  { title: 'Dashboard', icon: BarChart3, url: '/coach/dashboard' },
+  { title: 'Clients', icon: Users, url: '/coach/clients' },
+  { title: 'Sessions', icon: Calendar, url: '/coach/sessions' },
+  { title: 'Goals', icon: Target, url: '/coach/goals' },
+  { title: 'Messages', icon: MessageSquare, url: '/coach/messages' },
+  { title: 'Invitations', icon: Mail, url: '/coach/invitations' },
+  { title: 'Resources', icon: BookOpen, url: '/coach/resources' },
+  { title: 'Exercises', icon: Dumbbell, url: '/coach/exercises' },
+  { title: 'Settings', icon: Settings, url: '/coach/settings' },
 ];
 
 export default function CoachDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeSection, setActiveSection] = useState('dashboard');
+  const [match, params] = useRoute('/coach/:section');
+  const activeSection = params?.section || 'dashboard';
   const { user } = useAuth();
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.slice(1) || 'dashboard';
-      setActiveSection(hash);
-    };
-
-    handleHashChange();
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  
+  console.log('[CoachDashboard] Render - match:', match, 'params:', params, 'activeSection:', activeSection, 'window.location.pathname:', window.location.pathname);
 
   const toggleDarkMode = () => {
     setDarkMode(!darkMode);
@@ -110,10 +103,10 @@ export default function CoachDashboardPage() {
                   {menuItems.map((item) => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton asChild>
-                        <a href={item.url} data-testid={`link-${item.title.toLowerCase()}`}>
+                        <Link href={item.url} data-testid={`link-${item.title.toLowerCase()}`}>
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
-                        </a>
+                        </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}

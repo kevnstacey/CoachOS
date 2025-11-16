@@ -24,18 +24,44 @@ function Router() {
     );
   }
 
+  if (!isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/accept-invitation/:code?" component={AcceptInvitationPage} />
+        <Route path="/" component={Landing} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
+  if (isCoach) {
+    return (
+      <Switch>
+        <Route path="/accept-invitation/:code?" component={AcceptInvitationPage} />
+        <Route path="/coach/:section" component={CoachDashboardPage} />
+        <Route path="/coach" component={CoachDashboardPage} />
+        <Route path="/" component={CoachDashboardPage} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
+  if (isClient) {
+    return (
+      <Switch>
+        <Route path="/accept-invitation/:code?" component={AcceptInvitationPage} />
+        <Route path="/client/:section" component={ClientPortalDashboardPage} />
+        <Route path="/client" component={ClientPortalDashboardPage} />
+        <Route path="/" component={ClientPortalDashboardPage} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
-      <Route path="/accept-invitation" component={AcceptInvitationPage} />
-      {!isAuthenticated ? (
-        <Route path="/" component={Landing} />
-      ) : isCoach ? (
-        <Route path="/" component={CoachDashboardPage} />
-      ) : isClient ? (
-        <Route path="/" component={ClientPortalDashboardPage} />
-      ) : (
-        <Route path="/" component={Landing} />
-      )}
+      <Route path="/accept-invitation/:code?" component={AcceptInvitationPage} />
+      <Route path="/" component={Landing} />
       <Route component={NotFound} />
     </Switch>
   );
