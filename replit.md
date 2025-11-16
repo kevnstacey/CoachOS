@@ -19,6 +19,7 @@ CoachOS is a cloud-based, multi-tenant SaaS platform designed to empower profess
 - Goals UI Enhancement: Client goals view now groups goals by timeframe (Today/This Week/This Month/Unscheduled) with fallback handling for legacy data. Coach goal creation/editing form includes timeframe selector with proper validation - COMPLETED
 - Check-in Streak Display: Updated client dashboard to use UTC-normalized streak calculation, eliminating DST drift issues - COMPLETED
 - Practice Analytics Dashboard: Built comprehensive analytics interface for coaches with summary stats (total clients, check-ins, goal completion rate, engagement rate), client engagement chart showing top 5 clients, mood distribution visualization with color-coded progress bars, and automated key insights - COMPLETED
+- AI Settings UI: Implemented coach-wide AI settings configuration page at /coach/settings with shadcn Form pattern, allowing coaches to set global prompt, methodology, communication tone (supportive/direct/reflective/motivational/analytical), focus areas, avoid topics, and custom instructions for AI interactions. Uses proper schema alignment with Drizzle nullish contract (empty strings → null, empty arrays → null, tone "none" → null). Full CRUD functionality with loading states, toast notifications, and data persistence validated via e2e testing - COMPLETED
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
