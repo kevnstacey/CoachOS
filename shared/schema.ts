@@ -1,7 +1,9 @@
-import { pgTable, text, integer, timestamp, boolean, jsonb, uuid, varchar, index } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, boolean, jsonb, uuid, varchar, index, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+
+export const goalTimeframeEnum = pgEnum('goal_timeframe', ['today', 'week', 'month', 'unscheduled']);
 
 export const sessions = pgTable(
   "sessions",
@@ -52,6 +54,7 @@ export const goals = pgTable("goals", {
   priority: varchar("priority", { length: 50 }).default('medium'),
   progress: integer("progress").default(0).notNull(),
   dueDate: timestamp("due_date"),
+  timeframe: goalTimeframeEnum("timeframe").default('unscheduled').notNull(),
   completed: boolean("completed").default(false).notNull(),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -103,6 +106,9 @@ export const resources = pgTable("resources", {
   description: text("description"),
   content: text("content").notNull(),
   category: varchar("category", { length: 100 }),
+  tags: text("tags").array(),
+  attachments: jsonb("attachments").$type<Array<{ fileName: string; fileUrl: string; fileSize?: number; fileType?: string }>>(),
+  externalUrl: text("external_url"),
   isPublished: boolean("is_published").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -130,6 +136,7 @@ export const exercises = pgTable("exercises", {
   category: varchar("category", { length: 100 }),
   difficulty: varchar("difficulty", { length: 50 }).notNull().default('beginner'),
   videoUrl: text("video_url"),
+  attachments: jsonb("attachments").$type<Array<{ fileName: string; fileUrl: string; fileSize?: number; fileType?: string }>>(),
   isPublished: boolean("is_published").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -195,6 +202,36 @@ export const strategySessions = pgTable("strategy_sessions", {
   statusIdx: index("strategy_sessions_status_idx").on(table.status),
 }));
 
+export const coachAiSettings = pgTable("coach_ai_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull().unique(),
+  globalPrompt: text("global_prompt"),
+  methodology: text("methodology"),
+  settings: jsonb("settings").$type<{
+    tone?: string;
+    focusAreas?: string[];
+    avoidTopics?: string[];
+    customInstructions?: string;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const clientAiOverrides = pgTable("client_ai_overrides", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id").references(() => clients.id).notNull().unique(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  context: text("context"),
+  topicsToPromote: text("topics_to_promote").array(),
+  topicsToAvoid: text("topics_to_avoid").array(),
+  customInstructions: text("custom_instructions"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  clientIdx: index("client_ai_overrides_client_idx").on(table.clientId),
+  coachIdx: index("client_ai_overrides_coach_idx").on(table.coachId),
+}));
+
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
   updatedAt: true,
@@ -216,6 +253,8 @@ export const insertGoalSchema = createInsertSchema(goals).omit({
   createdAt: true,
   updatedAt: true,
   completedAt: true,
+}).extend({
+  timeframe: z.enum(['today', 'week', 'month', 'unscheduled']).default('unscheduled'),
 });
 
 export const insertCheckInSchema = createInsertSchema(checkIns).omit({
@@ -291,6 +330,18 @@ export const insertStrategySessionSchema = createInsertSchema(strategySessions).
   status: z.enum(['scheduled', 'in_progress', 'completed', 'cancelled']).default('scheduled'),
 });
 
+export const insertCoachAiSettingsSchema = createInsertSchema(coachAiSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertClientAiOverridesSchema = createInsertSchema(clientAiOverrides).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -329,3 +380,9 @@ export type Invitation = typeof invitations.$inferSelect;
 
 export type InsertStrategySession = z.infer<typeof insertStrategySessionSchema>;
 export type StrategySession = typeof strategySessions.$inferSelect;
+
+export type InsertCoachAiSettings = z.infer<typeof insertCoachAiSettingsSchema>;
+export type CoachAiSettings = typeof coachAiSettings.$inferSelect;
+
+export type InsertClientAiOverrides = z.infer<typeof insertClientAiOverridesSchema>;
+export type ClientAiOverrides = typeof clientAiOverrides.$inferSelect;

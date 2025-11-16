@@ -13,6 +13,8 @@ import {
   exerciseAssignments,
   invitations,
   strategySessions,
+  coachAiSettings,
+  clientAiOverrides,
   type User,
   type UpsertUser,
   type Coach,
@@ -39,6 +41,10 @@ import {
   type InsertInvitation,
   type StrategySession,
   type InsertStrategySession,
+  type CoachAiSettings,
+  type InsertCoachAiSettings,
+  type ClientAiOverrides,
+  type InsertClientAiOverrides,
 } from "@shared/schema";
 import { eq, and, or, desc, asc } from "drizzle-orm";
 
@@ -175,6 +181,24 @@ export interface IStorage {
   updateStrategySession(id: string, updates: Partial<InsertStrategySession>): Promise<StrategySession | undefined>;
   updateStrategySessionStatus(id: string, status: string, completedAt?: Date): Promise<StrategySession | undefined>;
   deleteStrategySession(id: string): Promise<void>;
+  
+  getCoachAiSettings(coachId: string): Promise<CoachAiSettings | undefined>;
+  upsertCoachAiSettings(settings: InsertCoachAiSettings): Promise<CoachAiSettings>;
+  updateCoachAiSettings(coachId: string, updates: Partial<InsertCoachAiSettings>): Promise<CoachAiSettings | undefined>;
+  
+  getClientAiOverrides(clientId: string): Promise<ClientAiOverrides | undefined>;
+  upsertClientAiOverrides(overrides: InsertClientAiOverrides): Promise<ClientAiOverrides>;
+  updateClientAiOverrides(clientId: string, updates: Partial<InsertClientAiOverrides>): Promise<ClientAiOverrides | undefined>;
+  deleteClientAiOverrides(clientId: string): Promise<void>;
+  
+  calculateCheckInStreak(clientId: string): Promise<number>;
+  getPracticeAnalytics(coachId: string): Promise<{
+    totalClients: number;
+    totalCheckIns: number;
+    goalCompletionRate: number;
+    clientEngagement: Array<{ clientId: string; clientName: string; checkInCount: number }>;
+    moodDistribution: { good: number; okay: number; low: number };
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1028,6 +1052,173 @@ export class DatabaseStorage implements IStorage {
   
   async deleteStrategySession(id: string): Promise<void> {
     await db.delete(strategySessions).where(eq(strategySessions.id, id));
+  }
+  
+  async getCoachAiSettings(coachId: string): Promise<CoachAiSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(coachAiSettings)
+      .where(eq(coachAiSettings.coachId, coachId));
+    return settings;
+  }
+  
+  async upsertCoachAiSettings(settingsData: InsertCoachAiSettings): Promise<CoachAiSettings> {
+    const [settings] = await db
+      .insert(coachAiSettings)
+      .values(settingsData)
+      .onConflictDoUpdate({
+        target: coachAiSettings.coachId,
+        set: {
+          globalPrompt: settingsData.globalPrompt,
+          methodology: settingsData.methodology,
+          settings: settingsData.settings,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return settings;
+  }
+  
+  async updateCoachAiSettings(coachId: string, updates: Partial<InsertCoachAiSettings>): Promise<CoachAiSettings | undefined> {
+    const [updated] = await db
+      .update(coachAiSettings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(coachAiSettings.coachId, coachId))
+      .returning();
+    return updated;
+  }
+  
+  async getClientAiOverrides(clientId: string): Promise<ClientAiOverrides | undefined> {
+    const [overrides] = await db
+      .select()
+      .from(clientAiOverrides)
+      .where(eq(clientAiOverrides.clientId, clientId));
+    return overrides;
+  }
+  
+  async upsertClientAiOverrides(overridesData: InsertClientAiOverrides): Promise<ClientAiOverrides> {
+    const [overrides] = await db
+      .insert(clientAiOverrides)
+      .values(overridesData)
+      .onConflictDoUpdate({
+        target: clientAiOverrides.clientId,
+        set: {
+          context: overridesData.context,
+          topicsToPromote: overridesData.topicsToPromote,
+          topicsToAvoid: overridesData.topicsToAvoid,
+          customInstructions: overridesData.customInstructions,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return overrides;
+  }
+  
+  async updateClientAiOverrides(clientId: string, updates: Partial<InsertClientAiOverrides>): Promise<ClientAiOverrides | undefined> {
+    const [updated] = await db
+      .update(clientAiOverrides)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(clientAiOverrides.clientId, clientId))
+      .returning();
+    return updated;
+  }
+  
+  async deleteClientAiOverrides(clientId: string): Promise<void> {
+    await db.delete(clientAiOverrides).where(eq(clientAiOverrides.clientId, clientId));
+  }
+  
+  async calculateCheckInStreak(clientId: string): Promise<number> {
+    const allCheckIns = await db
+      .select({ createdAt: checkIns.createdAt })
+      .from(checkIns)
+      .where(eq(checkIns.clientId, clientId))
+      .orderBy(desc(checkIns.createdAt));
+    
+    if (allCheckIns.length === 0) return 0;
+    
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    for (let i = 0; i < allCheckIns.length; i++) {
+      const checkInDate = new Date(allCheckIns[i].createdAt);
+      checkInDate.setHours(0, 0, 0, 0);
+      
+      const expectedDate = new Date(today);
+      expectedDate.setDate(today.getDate() - i);
+      
+      if (checkInDate.getTime() === expectedDate.getTime()) {
+        streak++;
+      } else if (i === 0 && checkInDate.getTime() === new Date(today).setDate(today.getDate() - 1)) {
+        continue;
+      } else {
+        break;
+      }
+    }
+    
+    return streak;
+  }
+  
+  async getPracticeAnalytics(coachId: string): Promise<{
+    totalClients: number;
+    totalCheckIns: number;
+    goalCompletionRate: number;
+    clientEngagement: Array<{ clientId: string; clientName: string; checkInCount: number }>;
+    moodDistribution: { good: number; okay: number; low: number };
+  }> {
+    const allClients = await this.getClientsByCoach(coachId);
+    const totalClients = allClients.length;
+    
+    const allCheckIns = await db
+      .select()
+      .from(checkIns)
+      .where(eq(checkIns.coachId, coachId));
+    
+    const totalCheckIns = allCheckIns.length;
+    
+    const moodDistribution = allCheckIns.reduce(
+      (acc, checkIn) => {
+        if (checkIn.mood >= 7) acc.good++;
+        else if (checkIn.mood >= 4) acc.okay++;
+        else acc.low++;
+        return acc;
+      },
+      { good: 0, okay: 0, low: 0 }
+    );
+    
+    const allGoals = await db
+      .select()
+      .from(goals)
+      .where(eq(goals.coachId, coachId));
+    
+    const completedGoals = allGoals.filter(g => g.completed).length;
+    const goalCompletionRate = allGoals.length > 0 ? (completedGoals / allGoals.length) * 100 : 0;
+    
+    const clientEngagement = await Promise.all(
+      allClients.map(async (client) => {
+        const clientCheckIns = await db
+          .select()
+          .from(checkIns)
+          .where(eq(checkIns.clientId, client.id));
+        
+        const user = await this.getUser(client.userId);
+        const clientName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unknown' : 'Unknown';
+        
+        return {
+          clientId: client.id,
+          clientName,
+          checkInCount: clientCheckIns.length,
+        };
+      })
+    );
+    
+    return {
+      totalClients,
+      totalCheckIns,
+      goalCompletionRate,
+      clientEngagement,
+      moodDistribution,
+    };
   }
 }
 
