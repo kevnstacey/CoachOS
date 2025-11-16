@@ -23,10 +23,12 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, FileText, X, Upload } from 'lucide-react';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import type { Resource } from '@shared/schema';
+import { ObjectUploader } from '@/components/ObjectUploader';
+import type { UploadResult } from '@uppy/core';
 
 const resourceFormSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -41,6 +43,7 @@ type ResourceFormData = z.infer<typeof resourceFormSchema>;
 export default function ResourcesSection() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingResource, setEditingResource] = useState<Resource | null>(null);
+  const [attachments, setAttachments] = useState<Array<{ fileName: string; fileUrl: string; fileSize?: number; fileType?: string }>>([]);
   const { toast } = useToast();
 
   const { data: resources = [], isLoading } = useQuery<Resource[]>({
@@ -125,15 +128,21 @@ export default function ResourcesSection() {
   });
 
   const handleSubmit = (data: ResourceFormData) => {
+    const resourceData = {
+      ...data,
+      attachments: attachments.length > 0 ? attachments : null,
+    };
+    
     if (editingResource) {
-      updateMutation.mutate({ id: editingResource.id, data });
+      updateMutation.mutate({ id: editingResource.id, data: resourceData });
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(resourceData);
     }
   };
 
   const handleEdit = (resource: Resource) => {
     setEditingResource(resource);
+    setAttachments(resource.attachments || []);
     form.reset({
       title: resource.title,
       category: resource.category || '',
@@ -149,9 +158,53 @@ export default function ResourcesSection() {
     }
   };
 
+  const handleGetUploadParameters = async () => {
+    const response = await apiRequest('/api/objects/upload', 'POST');
+    return {
+      method: 'PUT' as const,
+      url: response.uploadURL,
+    };
+  };
+
+  const handleUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+    for (const file of result.successful) {
+      try {
+        const response = await apiRequest('/api/attachments', 'PUT', {
+          fileURL: file.uploadURL,
+          fileName: file.name,
+          fileSize: file.size,
+          fileType: file.type,
+        });
+        
+        setAttachments(prev => [...prev, {
+          fileName: response.fileName,
+          fileUrl: response.objectPath,
+          fileSize: response.fileSize,
+          fileType: response.fileType,
+        }]);
+
+        toast({
+          title: 'File uploaded',
+          description: `${file.name} has been uploaded successfully.`,
+        });
+      } catch (error) {
+        toast({
+          title: 'Upload failed',
+          description: `Failed to upload ${file.name}. Please try again.`,
+          variant: 'destructive',
+        });
+      }
+    }
+  };
+
+  const handleRemoveAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleCloseDialog = () => {
     setIsCreateOpen(false);
     setEditingResource(null);
+    setAttachments([]);
     form.reset();
   };
 
@@ -265,6 +318,47 @@ export default function ResourcesSection() {
                     </FormItem>
                   )}
                 />
+
+                <div className="space-y-2">
+                  <FormLabel>Attachments (optional)</FormLabel>
+                  <div className="space-y-2">
+                    {attachments.map((attachment, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between p-2 border rounded-md"
+                        data-testid={`attachment-${index}`}
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          <span className="text-sm truncate">{attachment.fileName}</span>
+                          {attachment.fileSize && (
+                            <span className="text-xs text-muted-foreground">
+                              ({(attachment.fileSize / 1024).toFixed(1)} KB)
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveAttachment(index)}
+                          data-testid={`button-remove-attachment-${index}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    <ObjectUploader
+                      maxNumberOfFiles={5}
+                      maxFileSize={10485760}
+                      onGetUploadParameters={handleGetUploadParameters}
+                      onComplete={handleUploadComplete}
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload Files
+                    </ObjectUploader>
+                  </div>
+                </div>
 
                 <div className="flex gap-2 justify-end pt-4">
                   <Button
