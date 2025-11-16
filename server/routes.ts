@@ -1422,6 +1422,264 @@ Keep responses concise (2-3 paragraphs max) and conversational. Focus on empower
     }
   });
 
+  app.get('/api/coach/exercises', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can access exercises" });
+      }
+
+      const exercises = await storage.getExercises(coach.id);
+      res.json(exercises);
+    } catch (error) {
+      console.error("Error fetching exercises:", error);
+      res.status(500).json({ message: "Failed to fetch exercises" });
+    }
+  });
+
+  app.post('/api/coach/exercises', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can create exercises" });
+      }
+
+      const validatedData = insertExerciseSchema.parse({
+        ...req.body,
+        coachId: coach.id,
+      });
+
+      const exercise = await storage.createExercise(validatedData);
+      res.json(exercise);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating exercise:", error);
+      res.status(500).json({ message: "Failed to create exercise" });
+    }
+  });
+
+  app.get('/api/coach/exercises/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can access exercises" });
+      }
+
+      const { id } = req.params;
+      const exercise = await storage.getExerciseById(id);
+
+      if (!exercise || exercise.coachId !== coach.id) {
+        return res.status(404).json({ message: "Exercise not found" });
+      }
+
+      res.json(exercise);
+    } catch (error) {
+      console.error("Error fetching exercise:", error);
+      res.status(500).json({ message: "Failed to fetch exercise" });
+    }
+  });
+
+  app.patch('/api/coach/exercises/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can update exercises" });
+      }
+
+      const { id } = req.params;
+      const existingExercise = await storage.getExerciseById(id);
+
+      if (!existingExercise || existingExercise.coachId !== coach.id) {
+        return res.status(404).json({ message: "Exercise not found" });
+      }
+
+      const validatedData = insertExerciseSchema.partial().parse(req.body);
+      const exercise = await storage.updateExercise(id, validatedData);
+
+      res.json(exercise);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating exercise:", error);
+      res.status(500).json({ message: "Failed to update exercise" });
+    }
+  });
+
+  app.delete('/api/coach/exercises/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can delete exercises" });
+      }
+
+      const { id } = req.params;
+      const existingExercise = await storage.getExerciseById(id);
+
+      if (!existingExercise || existingExercise.coachId !== coach.id) {
+        return res.status(404).json({ message: "Exercise not found" });
+      }
+
+      await storage.deleteExercise(id);
+      res.json({ message: "Exercise deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting exercise:", error);
+      res.status(500).json({ message: "Failed to delete exercise" });
+    }
+  });
+
+  app.post('/api/coach/exercises/:id/assign', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can assign exercises" });
+      }
+
+      const { id } = req.params;
+      const exercise = await storage.getExerciseById(id);
+
+      if (!exercise || exercise.coachId !== coach.id) {
+        return res.status(404).json({ message: "Exercise not found" });
+      }
+
+      const assignmentInputSchema = z.object({
+        clientId: z.string().uuid(),
+        dueDate: z.coerce.date().optional(),
+        notes: z.string().optional(),
+      });
+
+      const validatedData = assignmentInputSchema.parse(req.body);
+
+      const client = await storage.getClientById(validatedData.clientId);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      if (client.coachId !== coach.id) {
+        return res.status(403).json({ message: "This client is not assigned to you" });
+      }
+
+      const assignment = await storage.createExerciseAssignment({
+        exerciseId: id,
+        clientId: validatedData.clientId,
+        coachId: coach.id,
+        dueDate: validatedData.dueDate || null,
+        notes: validatedData.notes || null,
+        status: 'assigned',
+      });
+
+      res.json(assignment);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error assigning exercise:", error);
+      res.status(500).json({ message: "Failed to assign exercise" });
+    }
+  });
+
+  app.get('/api/coach/exercise-assignments', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can access assignments" });
+      }
+
+      const assignments = await storage.getExerciseAssignmentsByCoach(coach.id);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching assignments:", error);
+      res.status(500).json({ message: "Failed to fetch assignments" });
+    }
+  });
+
+  app.delete('/api/coach/exercise-assignments/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Only coaches can delete assignments" });
+      }
+
+      const { id } = req.params;
+      const assignments = await storage.getExerciseAssignmentsByCoach(coach.id);
+      const assignment = assignments.find(a => a.id === id);
+
+      if (!assignment) {
+        return res.status(404).json({ message: "Assignment not found or does not belong to you" });
+      }
+
+      await storage.deleteExerciseAssignment(id);
+      res.json({ message: "Assignment removed successfully" });
+    } catch (error) {
+      console.error("Error deleting assignment:", error);
+      res.status(500).json({ message: "Failed to delete assignment" });
+    }
+  });
+
+  app.get('/api/client/exercises', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const client = await storage.getClient(userId);
+      
+      if (!client || !client.coachId) {
+        return res.status(403).json({ message: "Client not found or not assigned to coach" });
+      }
+
+      const assignments = await storage.getExerciseAssignments(client.id);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching client exercises:", error);
+      res.status(500).json({ message: "Failed to fetch exercises" });
+    }
+  });
+
+  app.patch('/api/client/exercises/:id/complete', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const client = await storage.getClient(userId);
+      
+      if (!client || !client.coachId) {
+        return res.status(403).json({ message: "Client not found or not assigned to coach" });
+      }
+
+      const { id } = req.params;
+      const assignments = await storage.getExerciseAssignments(client.id);
+      const existingAssignment = assignments.find(a => a.id === id);
+
+      if (!existingAssignment) {
+        return res.status(404).json({ message: "Assignment not found or does not belong to you" });
+      }
+
+      if (existingAssignment.status === 'completed') {
+        return res.status(400).json({ message: "Exercise already completed" });
+      }
+
+      const assignment = await storage.updateExerciseAssignmentStatus(id, 'completed', new Date());
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error completing exercise:", error);
+      res.status(500).json({ message: "Failed to complete exercise" });
+    }
+  });
+
   app.get('/api/messages', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

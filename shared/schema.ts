@@ -135,6 +135,22 @@ export const exercises = pgTable("exercises", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const exerciseAssignments = pgTable("exercise_assignments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  exerciseId: uuid("exercise_id").references(() => exercises.id).notNull(),
+  clientId: uuid("client_id").references(() => clients.id).notNull(),
+  coachId: uuid("coach_id").references(() => coaches.id).notNull(),
+  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+  dueDate: timestamp("due_date"),
+  status: varchar("status", { length: 50 }).notNull().default('assigned'),
+  completedAt: timestamp("completed_at"),
+  notes: text("notes"),
+}, (table) => ({
+  exerciseClientIdx: index("exercise_assignments_exercise_client_idx").on(table.exerciseId, table.clientId),
+  clientIdx: index("exercise_assignments_client_idx").on(table.clientId),
+  coachIdx: index("exercise_assignments_coach_idx").on(table.coachId),
+}));
+
 export const invitations = pgTable("invitations", {
   id: uuid("id").primaryKey().defaultRandom(),
   coachId: uuid("coach_id").references(() => coaches.id).notNull(),
@@ -219,6 +235,12 @@ export const insertExerciseSchema = createInsertSchema(exercises).omit({
   updatedAt: true,
 });
 
+export const insertExerciseAssignmentSchema = createInsertSchema(exerciseAssignments).omit({
+  id: true,
+  assignedAt: true,
+  completedAt: true,
+});
+
 export const insertInvitationSchema = createInsertSchema(invitations).omit({
   id: true,
   createdAt: true,
@@ -257,6 +279,9 @@ export type ResourceEngagement = typeof resourceEngagement.$inferSelect;
 
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type Exercise = typeof exercises.$inferSelect;
+
+export type InsertExerciseAssignment = z.infer<typeof insertExerciseAssignmentSchema>;
+export type ExerciseAssignment = typeof exerciseAssignments.$inferSelect;
 
 export type InsertInvitation = z.infer<typeof insertInvitationSchema>;
 export type Invitation = typeof invitations.$inferSelect;

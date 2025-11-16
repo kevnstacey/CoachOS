@@ -20,14 +20,14 @@ import {
   MessageSquare, 
   BookOpen, 
   Settings, 
-  Sparkles,
+  Dumbbell,
   BarChart3,
   Moon,
   Sun,
   Mail,
 } from 'lucide-react';
 import ResourcesSection from '@/components/ResourcesSection';
-import ExerciseLibrarySection from '@/components/ExerciseLibrarySection';
+import CoachExercisesView from '@/components/CoachExercisesView';
 import CoachClientsView from '@/components/CoachClientsView';
 import { CoachGoalsView } from '@/components/CoachGoalsView';
 import { CoachMessagesView } from '@/components/CoachMessagesView';
@@ -49,7 +49,7 @@ const menuItems = [
   { title: 'Messages', icon: MessageSquare, url: '#messages' },
   { title: 'Invitations', icon: Mail, url: '#invitations' },
   { title: 'Resources', icon: BookOpen, url: '#resources' },
-  { title: 'Exercises', icon: Sparkles, url: '#exercises' },
+  { title: 'Exercises', icon: Dumbbell, url: '#exercises' },
   { title: 'Settings', icon: Settings, url: '#settings' },
 ];
 
@@ -177,7 +177,7 @@ export default function CoachDashboardPage() {
 
             {activeSection === 'resources' && <ResourcesSection />}
 
-            {activeSection === 'exercises' && <ExerciseLibrarySection />}
+            {activeSection === 'exercises' && <CoachExercisesView />}
 
             {activeSection === 'messages' && <CoachMessagesView />}
 

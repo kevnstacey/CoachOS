@@ -10,6 +10,7 @@ import {
   resources,
   resourceEngagement,
   exercises,
+  exerciseAssignments,
   invitations,
   type User,
   type UpsertUser,
@@ -31,6 +32,8 @@ import {
   type InsertResourceEngagement,
   type Exercise,
   type InsertExercise,
+  type ExerciseAssignment,
+  type InsertExerciseAssignment,
   type Invitation,
   type InsertInvitation,
 } from "@shared/schema";
@@ -144,9 +147,16 @@ export interface IStorage {
   
   getExercises(coachId: string): Promise<Exercise[]>;
   getPublishedExercises(coachId: string): Promise<Exercise[]>;
+  getExerciseById(id: string): Promise<Exercise | undefined>;
   createExercise(exercise: InsertExercise): Promise<Exercise>;
   updateExercise(id: string, updates: Partial<InsertExercise>): Promise<Exercise | undefined>;
   deleteExercise(id: string): Promise<void>;
+  
+  getExerciseAssignments(clientId: string): Promise<Array<ExerciseAssignment & { exercise: Exercise }>>;
+  getExerciseAssignmentsByCoach(coachId: string): Promise<Array<ExerciseAssignment & { exercise: Exercise; client: Client & { user: User } }>>;
+  createExerciseAssignment(assignment: InsertExerciseAssignment): Promise<ExerciseAssignment>;
+  updateExerciseAssignmentStatus(id: string, status: string, completedAt?: Date): Promise<ExerciseAssignment | undefined>;
+  deleteExerciseAssignment(id: string): Promise<void>;
   
   createInvitation(invitation: InsertInvitation): Promise<Invitation>;
   getInvitationsByCoach(coachId: string): Promise<Invitation[]>;
@@ -862,6 +872,63 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExercise(id: string): Promise<void> {
     await db.delete(exercises).where(eq(exercises.id, id));
+  }
+
+  async getExerciseById(id: string): Promise<Exercise | undefined> {
+    const [exercise] = await db.select().from(exercises).where(eq(exercises.id, id));
+    return exercise;
+  }
+
+  async getExerciseAssignments(clientId: string): Promise<Array<ExerciseAssignment & { exercise: Exercise }>> {
+    const assignments = await db
+      .select()
+      .from(exerciseAssignments)
+      .leftJoin(exercises, eq(exerciseAssignments.exerciseId, exercises.id))
+      .where(eq(exerciseAssignments.clientId, clientId))
+      .orderBy(desc(exerciseAssignments.assignedAt));
+
+    return assignments.map((row) => ({
+      ...row.exercise_assignments,
+      exercise: row.exercises!,
+    }));
+  }
+
+  async getExerciseAssignmentsByCoach(coachId: string): Promise<Array<ExerciseAssignment & { exercise: Exercise; client: Client & { user: User } }>> {
+    const assignments = await db
+      .select()
+      .from(exerciseAssignments)
+      .leftJoin(exercises, eq(exerciseAssignments.exerciseId, exercises.id))
+      .leftJoin(clients, eq(exerciseAssignments.clientId, clients.id))
+      .leftJoin(users, eq(clients.userId, users.id))
+      .where(eq(exerciseAssignments.coachId, coachId))
+      .orderBy(desc(exerciseAssignments.assignedAt));
+
+    return assignments.map((row) => ({
+      ...row.exercise_assignments,
+      exercise: row.exercises!,
+      client: {
+        ...row.clients!,
+        user: row.users!,
+      },
+    }));
+  }
+
+  async createExerciseAssignment(assignmentData: InsertExerciseAssignment): Promise<ExerciseAssignment> {
+    const [assignment] = await db.insert(exerciseAssignments).values(assignmentData).returning();
+    return assignment;
+  }
+
+  async updateExerciseAssignmentStatus(id: string, status: string, completedAt?: Date): Promise<ExerciseAssignment | undefined> {
+    const [updated] = await db
+      .update(exerciseAssignments)
+      .set({ status, completedAt: completedAt || null })
+      .where(eq(exerciseAssignments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteExerciseAssignment(id: string): Promise<void> {
+    await db.delete(exerciseAssignments).where(eq(exerciseAssignments.id, id));
   }
   
   async createInvitation(invitation: InsertInvitation): Promise<Invitation> {
