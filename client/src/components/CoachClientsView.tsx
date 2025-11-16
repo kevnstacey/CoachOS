@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Search, Users, Target, Heart, Zap, CalendarClock } from 'lucide-react';
 import { format } from 'date-fns';
+import SessionPrepView from '@/components/SessionPrepView';
 
 interface ClientMetrics {
   goalsCount: number;
@@ -193,19 +194,27 @@ export default function CoachClientsView() {
       <Dialog open={!!selectedClient} onOpenChange={() => setSelectedClient(null)}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage src={selectedClient?.user.profileImageUrl || undefined} />
-                <AvatarFallback>
-                  {getInitials(selectedClient?.user.firstName, selectedClient?.user.lastName)}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <DialogTitle className="text-2xl">
-                  {selectedClient?.user.firstName} {selectedClient?.user.lastName}
-                </DialogTitle>
-                <DialogDescription>{selectedClient?.user.email}</DialogDescription>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <Avatar className="h-16 w-16">
+                  <AvatarImage src={selectedClient?.user.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {getInitials(selectedClient?.user.firstName, selectedClient?.user.lastName)}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <DialogTitle className="text-2xl">
+                    {selectedClient?.user.firstName} {selectedClient?.user.lastName}
+                  </DialogTitle>
+                  <DialogDescription>{selectedClient?.user.email}</DialogDescription>
+                </div>
               </div>
+              {selectedClient && (
+                <SessionPrepView 
+                  clientId={selectedClient.id} 
+                  clientName={`${selectedClient.user.firstName} ${selectedClient.user.lastName}`}
+                />
+              )}
             </div>
           </DialogHeader>
 
