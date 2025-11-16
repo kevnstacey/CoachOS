@@ -20,10 +20,140 @@ interface Goal {
   priority: string | null;
   progress: number;
   dueDate: string | null;
+  timeframe?: 'today' | 'week' | 'month' | 'unscheduled';
   completed: boolean;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+interface GoalCardProps {
+  goal: Goal;
+  editingGoalId: string | null;
+  tempProgress: number;
+  getPriorityColor: (priority: string | null) => string;
+  startEditingProgress: (goal: Goal) => void;
+  setTempProgress: (value: number) => void;
+  saveProgress: (goalId: string) => void;
+  cancelEditing: () => void;
+  updateProgressMutation: any;
+}
+
+function GoalCard({
+  goal,
+  editingGoalId,
+  tempProgress,
+  getPriorityColor,
+  startEditingProgress,
+  setTempProgress,
+  saveProgress,
+  cancelEditing,
+  updateProgressMutation,
+}: GoalCardProps) {
+  return (
+    <Card className="hover-elevate transition-all" data-testid={`card-goal-${goal.id}`}>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              {goal.completed ? (
+                <CheckCircle2 className="h-5 w-5 text-green-500" data-testid={`icon-completed-${goal.id}`} />
+              ) : (
+                <Circle className="h-5 w-5 text-muted-foreground" data-testid={`icon-active-${goal.id}`} />
+              )}
+              <CardTitle className="text-xl" data-testid={`title-goal-${goal.id}`}>
+                {goal.title}
+              </CardTitle>
+            </div>
+            {goal.description && (
+              <CardDescription className="mt-2" data-testid={`description-goal-${goal.id}`}>
+                {goal.description}
+              </CardDescription>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {goal.priority && (
+              <Badge variant="outline" className={getPriorityColor(goal.priority)} data-testid={`badge-priority-${goal.id}`}>
+                {goal.priority}
+              </Badge>
+            )}
+            {goal.completed && (
+              <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20" data-testid={`badge-completed-${goal.id}`}>
+                Completed
+              </Badge>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {goal.dueDate && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Calendar className="h-4 w-4" />
+            <span data-testid={`due-date-${goal.id}`}>
+              Due: {format(new Date(goal.dueDate), 'MMM dd, yyyy')}
+            </span>
+          </div>
+        )}
+        
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              <span>Progress</span>
+            </div>
+            <span className="font-semibold" data-testid={`progress-value-${goal.id}`}>
+              {editingGoalId === goal.id ? tempProgress : goal.progress}%
+            </span>
+          </div>
+          {editingGoalId === goal.id ? (
+            <div className="space-y-4">
+              <Slider
+                value={[tempProgress]}
+                onValueChange={([value]) => setTempProgress(value)}
+                max={100}
+                step={5}
+                className="cursor-pointer"
+                data-testid={`slider-progress-${goal.id}`}
+              />
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => saveProgress(goal.id)}
+                  disabled={updateProgressMutation.isPending}
+                  size="sm"
+                  data-testid={`button-save-progress-${goal.id}`}
+                >
+                  {updateProgressMutation.isPending ? 'Saving...' : 'Save Progress'}
+                </Button>
+                <Button
+                  onClick={cancelEditing}
+                  variant="outline"
+                  size="sm"
+                  data-testid={`button-cancel-progress-${goal.id}`}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <Progress value={goal.progress} className="h-2" />
+              {!goal.completed && (
+                <Button
+                  onClick={() => startEditingProgress(goal)}
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  data-testid={`button-update-progress-${goal.id}`}
+                >
+                  Update Progress
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 export function ClientGoalsView() {
@@ -63,6 +193,13 @@ export function ClientGoalsView() {
     
     return matchesSearch && matchesStatus && matchesPriority;
   });
+
+  const goalsByTimeframe = {
+    today: filteredGoals.filter(g => (g.timeframe || 'unscheduled') === 'today'),
+    week: filteredGoals.filter(g => (g.timeframe || 'unscheduled') === 'week'),
+    month: filteredGoals.filter(g => (g.timeframe || 'unscheduled') === 'month'),
+    unscheduled: filteredGoals.filter(g => (g.timeframe || 'unscheduled') === 'unscheduled'),
+  };
 
   const activeGoals = goals.filter(g => !g.completed);
   const completedGoals = goals.filter(g => g.completed);
@@ -198,111 +335,106 @@ export function ClientGoalsView() {
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-4">
-            {filteredGoals.map((goal) => (
-              <Card key={goal.id} className="hover-elevate transition-all" data-testid={`card-goal-${goal.id}`}>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        {goal.completed ? (
-                          <CheckCircle2 className="h-5 w-5 text-green-500" data-testid={`icon-completed-${goal.id}`} />
-                        ) : (
-                          <Circle className="h-5 w-5 text-muted-foreground" data-testid={`icon-active-${goal.id}`} />
-                        )}
-                        <CardTitle className="text-xl" data-testid={`title-goal-${goal.id}`}>
-                          {goal.title}
-                        </CardTitle>
-                      </div>
-                      {goal.description && (
-                        <CardDescription className="mt-2" data-testid={`description-goal-${goal.id}`}>
-                          {goal.description}
-                        </CardDescription>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      {goal.priority && (
-                        <Badge variant="outline" className={getPriorityColor(goal.priority)} data-testid={`badge-priority-${goal.id}`}>
-                          {goal.priority}
-                        </Badge>
-                      )}
-                      {goal.completed && (
-                        <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20" data-testid={`badge-completed-${goal.id}`}>
-                          Completed
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {goal.dueDate && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="h-4 w-4" />
-                      <span data-testid={`due-date-${goal.id}`}>
-                        Due: {format(new Date(goal.dueDate), 'MMM dd, yyyy')}
-                      </span>
-                    </div>
-                  )}
-                  
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" />
-                        <span>Progress</span>
-                      </div>
-                      <span className="font-semibold" data-testid={`progress-value-${goal.id}`}>
-                        {editingGoalId === goal.id ? tempProgress : goal.progress}%
-                      </span>
-                    </div>
-                    {editingGoalId === goal.id ? (
-                      <div className="space-y-4">
-                        <Slider
-                          value={[tempProgress]}
-                          onValueChange={([value]) => setTempProgress(value)}
-                          max={100}
-                          step={5}
-                          className="cursor-pointer"
-                          data-testid={`slider-progress-${goal.id}`}
-                        />
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => saveProgress(goal.id)}
-                            disabled={updateProgressMutation.isPending}
-                            size="sm"
-                            data-testid={`button-save-progress-${goal.id}`}
-                          >
-                            {updateProgressMutation.isPending ? 'Saving...' : 'Save Progress'}
-                          </Button>
-                          <Button
-                            onClick={cancelEditing}
-                            variant="outline"
-                            size="sm"
-                            data-testid={`button-cancel-progress-${goal.id}`}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <Progress value={goal.progress} className="h-2" />
-                        {!goal.completed && (
-                          <Button
-                            onClick={() => startEditingProgress(goal)}
-                            variant="outline"
-                            size="sm"
-                            className="w-full"
-                            data-testid={`button-update-progress-${goal.id}`}
-                          >
-                            Update Progress
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="space-y-8">
+            {goalsByTimeframe.today.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold flex items-center gap-2" data-testid="heading-today">
+                  <Calendar className="h-5 w-5" />
+                  Today
+                </h3>
+                <div className="space-y-4">
+                  {goalsByTimeframe.today.map((goal) => (
+                    <GoalCard
+                      key={goal.id}
+                      goal={goal}
+                      editingGoalId={editingGoalId}
+                      tempProgress={tempProgress}
+                      getPriorityColor={getPriorityColor}
+                      startEditingProgress={startEditingProgress}
+                      setTempProgress={setTempProgress}
+                      saveProgress={saveProgress}
+                      cancelEditing={cancelEditing}
+                      updateProgressMutation={updateProgressMutation}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {goalsByTimeframe.week.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold flex items-center gap-2" data-testid="heading-week">
+                  <Calendar className="h-5 w-5" />
+                  This Week
+                </h3>
+                <div className="space-y-4">
+                  {goalsByTimeframe.week.map((goal) => (
+                    <GoalCard
+                      key={goal.id}
+                      goal={goal}
+                      editingGoalId={editingGoalId}
+                      tempProgress={tempProgress}
+                      getPriorityColor={getPriorityColor}
+                      startEditingProgress={startEditingProgress}
+                      setTempProgress={setTempProgress}
+                      saveProgress={saveProgress}
+                      cancelEditing={cancelEditing}
+                      updateProgressMutation={updateProgressMutation}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {goalsByTimeframe.month.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold flex items-center gap-2" data-testid="heading-month">
+                  <Calendar className="h-5 w-5" />
+                  This Month
+                </h3>
+                <div className="space-y-4">
+                  {goalsByTimeframe.month.map((goal) => (
+                    <GoalCard
+                      key={goal.id}
+                      goal={goal}
+                      editingGoalId={editingGoalId}
+                      tempProgress={tempProgress}
+                      getPriorityColor={getPriorityColor}
+                      startEditingProgress={startEditingProgress}
+                      setTempProgress={setTempProgress}
+                      saveProgress={saveProgress}
+                      cancelEditing={cancelEditing}
+                      updateProgressMutation={updateProgressMutation}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {goalsByTimeframe.unscheduled.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold flex items-center gap-2" data-testid="heading-unscheduled">
+                  <Target className="h-5 w-5" />
+                  Unscheduled
+                </h3>
+                <div className="space-y-4">
+                  {goalsByTimeframe.unscheduled.map((goal) => (
+                    <GoalCard
+                      key={goal.id}
+                      goal={goal}
+                      editingGoalId={editingGoalId}
+                      tempProgress={tempProgress}
+                      getPriorityColor={getPriorityColor}
+                      startEditingProgress={startEditingProgress}
+                      setTempProgress={setTempProgress}
+                      saveProgress={saveProgress}
+                      cancelEditing={cancelEditing}
+                      updateProgressMutation={updateProgressMutation}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

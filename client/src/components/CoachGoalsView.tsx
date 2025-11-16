@@ -26,6 +26,7 @@ interface Goal {
   description: string | null;
   priority: string | null;
   dueDate: string | null;
+  timeframe?: 'today' | 'week' | 'month' | 'unscheduled';
   completed: boolean;
   completedAt: string | null;
   createdAt: string;
@@ -49,6 +50,7 @@ const goalFormSchema = z.object({
   description: z.string().optional(),
   priority: z.string().optional(),
   dueDate: z.string().optional(),
+  timeframe: z.enum(['today', 'week', 'month', 'unscheduled']).default('unscheduled'),
 });
 
 type GoalFormData = z.infer<typeof goalFormSchema>;
@@ -77,6 +79,7 @@ export function CoachGoalsView() {
       description: '',
       priority: 'medium',
       dueDate: '',
+      timeframe: 'unscheduled',
       clientId: '',
     },
   });
@@ -161,6 +164,7 @@ export function CoachGoalsView() {
       description: goal.description || '',
       priority: goal.priority || 'medium',
       dueDate: goal.dueDate ? format(new Date(goal.dueDate), 'yyyy-MM-dd') : '',
+      timeframe: goal.timeframe || 'unscheduled',
       clientId: goal.clientId,
     });
     setIsDialogOpen(true);
@@ -338,7 +342,7 @@ export function CoachGoalsView() {
                     )}
                   />
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-3 gap-4">
                     <FormField
                       control={form.control}
                       name="priority"
@@ -355,6 +359,30 @@ export function CoachGoalsView() {
                               <SelectItem value="low" data-testid="option-priority-low">Low</SelectItem>
                               <SelectItem value="medium" data-testid="option-priority-medium">Medium</SelectItem>
                               <SelectItem value="high" data-testid="option-priority-high">High</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="timeframe"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Timeframe</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value || 'unscheduled'}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-goal-timeframe">
+                                <SelectValue placeholder="Select timeframe" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="today" data-testid="option-timeframe-today">Today</SelectItem>
+                              <SelectItem value="week" data-testid="option-timeframe-week">This Week</SelectItem>
+                              <SelectItem value="month" data-testid="option-timeframe-month">This Month</SelectItem>
+                              <SelectItem value="unscheduled" data-testid="option-timeframe-unscheduled">Unscheduled</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormMessage />

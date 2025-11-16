@@ -12,6 +12,11 @@ CoachOS is a cloud-based, multi-tenant SaaS platform designed to empower profess
 - AI Session Preparation: Coaches generate AI-powered insights before client meetings, analyzing goals, check-ins, messages, and exercises to surface progress summaries, emotional wellbeing, wins, challenges, and suggested discussion topics
 - Session Prep UI: Dialog-based interface for coaches to generate and review AI insights, with regenerate capability and organized display of coaching recommendations
 
+**Phase 3 In Progress - Advanced Analytics & Customization (November 2025):**
+- Schema Enhancements: Added goal_timeframe enum (today/week/month/unscheduled), coach_ai_settings table for global AI configuration, client_ai_overrides table for per-client AI customization, file attachment support (JSONB) for exercises/resources, resource tagging system
+- Storage Layer: Implemented AI settings CRUD operations, UTC-based check-in streak calculation with DST handling, practice-wide analytics aggregation (client engagement, mood distribution, goal completion rates) using optimized SQL queries
+- Backend API: Storage interface expanded with methods for AI settings management, streak calculation, and analytics dashboards
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
