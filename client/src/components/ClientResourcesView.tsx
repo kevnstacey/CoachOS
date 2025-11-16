@@ -32,6 +32,7 @@ interface Resource {
   createdAt: string;
   updatedAt: string;
   engagement: ResourceEngagement | null;
+  attachments: Array<{ fileName: string; fileUrl: string; fileSize?: number; fileType?: string }> | null;
 }
 
 export function ClientResourcesView() {
@@ -287,6 +288,31 @@ export function ClientResourcesView() {
                     {selectedResource.content}
                   </div>
                 </div>
+                {selectedResource.attachments && selectedResource.attachments.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t">
+                    <p className="text-sm font-medium">Resource Materials:</p>
+                    <div className="space-y-1">
+                      {selectedResource.attachments.map((attachment, idx) => (
+                        <a
+                          key={idx}
+                          href={`/objects/${attachment.fileUrl}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 p-2 border rounded-md hover:bg-accent text-sm"
+                          data-testid={`link-attachment-${selectedResource.id}-${idx}`}
+                        >
+                          <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          <span className="truncate flex-1">{attachment.fileName}</span>
+                          {attachment.fileSize && (
+                            <span className="text-xs text-muted-foreground">
+                              ({(attachment.fileSize / 1024).toFixed(1)} KB)
+                            </span>
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {selectedResource.engagement && !selectedResource.engagement.completedAt && (
                   <Button
                     onClick={() => {

@@ -505,6 +505,24 @@ export default function ExerciseLibrarySection() {
                     {exercise.instructions}
                   </p>
                 )}
+                {exercise.attachments && exercise.attachments.length > 0 && (
+                  <div className="space-y-1 pt-2">
+                    <p className="text-xs text-muted-foreground font-medium">Attachments:</p>
+                    {exercise.attachments.map((attachment, idx) => (
+                      <a
+                        key={idx}
+                        href={`/objects/${attachment.fileUrl}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs text-primary hover:underline"
+                        data-testid={`link-attachment-${exercise.id}-${idx}`}
+                      >
+                        <FileText className="h-3 w-3" />
+                        <span className="truncate">{attachment.fileName}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <div className="flex gap-2 pt-2">
                   <Button
                     size="sm"

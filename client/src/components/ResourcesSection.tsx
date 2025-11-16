@@ -437,6 +437,24 @@ export default function ResourcesSection() {
                     Category: {resource.category}
                   </p>
                 )}
+                {resource.attachments && resource.attachments.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-medium">Attachments:</p>
+                    {resource.attachments.map((attachment, idx) => (
+                      <a
+                        key={idx}
+                        href={`/objects/${attachment.fileUrl}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs text-primary hover:underline"
+                        data-testid={`link-attachment-${resource.id}-${idx}`}
+                      >
+                        <FileText className="h-3 w-3" />
+                        <span className="truncate">{attachment.fileName}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <div className="flex gap-2 flex-wrap">
                   <Button
                     size="sm"
