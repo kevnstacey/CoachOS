@@ -394,7 +394,7 @@ export class DatabaseStorage implements IStorage {
       };
     }
 
-    const [clientGoals, clientCheckIns, clientMessages] = await Promise.all([
+    const [clientGoals, clientCheckIns, clientMessages, checkInStreak] = await Promise.all([
       db.select().from(goals).where(eq(goals.clientId, client.id)),
       db.select().from(checkIns).where(eq(checkIns.clientId, client.id)).orderBy(desc(checkIns.createdAt)),
       db.select().from(messages).where(
@@ -403,41 +403,13 @@ export class DatabaseStorage implements IStorage {
           eq(messages.read, false)
         )
       ),
+      this.calculateCheckInStreak(client.id),
     ]);
 
     const activeGoalsCount = clientGoals.filter(g => !g.completed).length;
     const completedGoalsCount = clientGoals.filter(g => g.completed).length;
     const totalCheckIns = clientCheckIns.length;
     const unreadMessagesCount = clientMessages.length;
-
-    let checkInStreak = 0;
-    if (clientCheckIns.length > 0) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      
-      let currentDate = new Date(today);
-      let streakBroken = false;
-
-      for (const checkIn of clientCheckIns) {
-        const checkInDate = new Date(checkIn.createdAt);
-        checkInDate.setHours(0, 0, 0, 0);
-        
-        const diffDays = Math.floor((currentDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
-        
-        if (diffDays === 0 || (checkInStreak === 0 && diffDays === 1)) {
-          checkInStreak++;
-          currentDate = new Date(checkInDate);
-          currentDate.setDate(currentDate.getDate() - 1);
-        } else if (diffDays === 1) {
-          checkInStreak++;
-          currentDate = new Date(checkInDate);
-          currentDate.setDate(currentDate.getDate() - 1);
-        } else {
-          streakBroken = true;
-          break;
-        }
-      }
-    }
 
     return {
       activeGoalsCount,
