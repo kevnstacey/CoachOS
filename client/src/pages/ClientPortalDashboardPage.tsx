@@ -23,6 +23,7 @@ import {
   Moon,
   Sun,
   Heart,
+  Dumbbell,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -38,6 +39,7 @@ import { ClientMessagesView } from '@/components/ClientMessagesView';
 import { ClientCheckInsView } from '@/components/ClientCheckInsView';
 import { ClientAICompanion } from '@/components/ClientAICompanion';
 import { ClientResourcesView } from '@/components/ClientResourcesView';
+import ClientExercisesView from '@/components/ClientExercisesView';
 
 const menuItems = [
   { title: 'Dashboard', icon: BarChart3, url: '#dashboard' },
@@ -46,6 +48,7 @@ const menuItems = [
   { title: 'Check-Ins', icon: Heart, url: '#check-ins' },
   { title: 'AI Companion', icon: Sparkles, url: '#ai-companion' },
   { title: 'Resources', icon: BookOpen, url: '#resources' },
+  { title: 'Exercises', icon: Dumbbell, url: '#exercises' },
 ];
 
 export default function ClientPortalDashboardPage() {
@@ -125,6 +128,7 @@ export default function ClientPortalDashboardPage() {
                 {activeSection === 'check-ins' && 'Check-Ins'}
                 {activeSection === 'ai-companion' && 'AI Companion'}
                 {activeSection === 'resources' && 'Resources'}
+                {activeSection === 'exercises' && 'My Exercises'}
               </h1>
             </div>
             <div className="flex items-center gap-3">
@@ -158,7 +162,7 @@ export default function ClientPortalDashboardPage() {
             </div>
           </header>
 
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 overflow-auto p-6">
             {activeSection === 'dashboard' && <ClientDashboard />}
 
             {activeSection === 'goals' && <ClientGoalsView />}
@@ -170,6 +174,8 @@ export default function ClientPortalDashboardPage() {
             {activeSection === 'ai-companion' && <ClientAICompanion />}
 
             {activeSection === 'resources' && <ClientResourcesView />}
+
+            {activeSection === 'exercises' && <ClientExercisesView />}
           </main>
         </div>
       </div>

@@ -21,6 +21,7 @@ import {
   BookOpen, 
   Settings, 
   Dumbbell,
+  Sparkles,
   BarChart3,
   Moon,
   Sun,
