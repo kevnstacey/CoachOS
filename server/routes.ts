@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { z } from "zod";
-import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema, insertInvitationSchema } from "@shared/schema";
+import { insertGoalSchema, insertCheckInSchema, insertResourceSchema, insertExerciseSchema, insertMessageSchema, insertInvitationSchema, insertCoachAiSettingsSchema, insertClientAiOverridesSchema } from "@shared/schema";
 import { generateAIResponse, streamAIResponse } from "./ai";
 import { setupWebSocket } from "./websocket";
 import crypto from "crypto";
@@ -163,6 +163,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching practice analytics:", error);
       res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
+  app.get('/api/coach/ai-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const settings = await storage.getCoachAiSettings(coach.id);
+      res.json(settings || null);
+    } catch (error) {
+      console.error("Error fetching AI settings:", error);
+      res.status(500).json({ message: "Failed to fetch AI settings" });
+    }
+  });
+
+  app.put('/api/coach/ai-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const validatedSettings = insertCoachAiSettingsSchema.parse({
+        ...req.body,
+        coachId: coach.id,
+      });
+
+      const settings = await storage.upsertCoachAiSettings(validatedSettings);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid AI settings data", errors: error.errors });
+      }
+      console.error("Error updating AI settings:", error);
+      res.status(500).json({ message: "Failed to update AI settings" });
+    }
+  });
+
+  app.get('/api/coach/clients/:clientId/ai-overrides', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      const { clientId } = req.params;
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const client = await storage.getClientById(clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Client not found or not assigned to this coach" });
+      }
+
+      const overrides = await storage.getClientAiOverrides(clientId);
+      res.json(overrides || null);
+    } catch (error) {
+      console.error("Error fetching client AI overrides:", error);
+      res.status(500).json({ message: "Failed to fetch client AI overrides" });
+    }
+  });
+
+  app.put('/api/coach/clients/:clientId/ai-overrides', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      const { clientId } = req.params;
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const client = await storage.getClientById(clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Client not found or not assigned to this coach" });
+      }
+
+      const validatedOverrides = insertClientAiOverridesSchema.parse({
+        ...req.body,
+        clientId,
+        coachId: coach.id,
+      });
+
+      const overrides = await storage.upsertClientAiOverrides(validatedOverrides);
+      res.json(overrides);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid AI overrides data", errors: error.errors });
+      }
+      console.error("Error updating client AI overrides:", error);
+      res.status(500).json({ message: "Failed to update client AI overrides" });
+    }
+  });
+
+  app.delete('/api/coach/clients/:clientId/ai-overrides', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      const { clientId } = req.params;
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const client = await storage.getClientById(clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Client not found or not assigned to this coach" });
+      }
+
+      await storage.deleteClientAiOverrides(clientId);
+      res.json({ message: "AI overrides deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting client AI overrides:", error);
+      res.status(500).json({ message: "Failed to delete client AI overrides" });
     }
   });
 

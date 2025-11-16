@@ -39,6 +39,7 @@ import { CoachOverview } from '@/components/CoachOverview';
 import CoachInvitationsView from '@/components/CoachInvitationsView';
 import CoachSessionsView from '@/components/CoachSessionsView';
 import { CoachAnalytics } from '@/components/CoachAnalytics';
+import { CoachAISettings } from '@/components/CoachAISettings';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -187,12 +188,7 @@ export default function CoachDashboardPage() {
 
             {activeSection === 'messages' && <CoachMessagesView />}
 
-            {activeSection === 'settings' && (
-              <div className="text-center py-12">
-                <Settings className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">Settings section coming soon</p>
-              </div>
-            )}
+            {activeSection === 'settings' && <CoachAISettings />}
           </main>
         </div>
       </div>
