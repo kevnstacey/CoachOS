@@ -24,6 +24,7 @@ import {
   Dumbbell,
   Sparkles,
   BarChart3,
+  TrendingUp,
   Moon,
   Sun,
   Mail,
@@ -37,6 +38,7 @@ import { CoachMessagesView } from '@/components/CoachMessagesView';
 import { CoachOverview } from '@/components/CoachOverview';
 import CoachInvitationsView from '@/components/CoachInvitationsView';
 import CoachSessionsView from '@/components/CoachSessionsView';
+import { CoachAnalytics } from '@/components/CoachAnalytics';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +50,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 const menuItems = [
   { title: 'Dashboard', icon: BarChart3, url: '/coach/dashboard' },
+  { title: 'Analytics', icon: TrendingUp, url: '/coach/analytics' },
   { title: 'Clients', icon: Users, url: '/coach/clients' },
   { title: 'Sessions', icon: Calendar, url: '/coach/sessions' },
   { title: 'Goals', icon: Target, url: '/coach/goals' },
@@ -122,6 +125,7 @@ export default function CoachDashboardPage() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <h1 className="text-2xl font-bold">
                 {activeSection === 'dashboard' && 'Dashboard'}
+                {activeSection === 'analytics' && 'Practice Analytics'}
                 {activeSection === 'clients' && 'Client Roster'}
                 {activeSection === 'sessions' && 'Strategy Sessions'}
                 {activeSection === 'goals' && 'Goals'}
@@ -166,6 +170,8 @@ export default function CoachDashboardPage() {
 
           <main className="flex-1 overflow-auto p-6">
             {activeSection === 'dashboard' && <CoachOverview />}
+
+            {activeSection === 'analytics' && <CoachAnalytics />}
 
             {activeSection === 'clients' && <CoachClientsView />}
 

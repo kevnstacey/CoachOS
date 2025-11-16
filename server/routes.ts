@@ -149,6 +149,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/coach/analytics', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const analytics = await storage.getPracticeAnalytics(coach.id);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching practice analytics:", error);
+      res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
   app.get('/api/coach/conversations', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
