@@ -46,7 +46,7 @@ import {
   type ClientAiOverrides,
   type InsertClientAiOverrides,
 } from "@shared/schema";
-import { eq, and, or, desc, asc } from "drizzle-orm";
+import { eq, and, or, desc, asc, count, sql, lte } from "drizzle-orm";
 
 export interface ClientWithMetrics {
   id: string;
@@ -1128,32 +1128,43 @@ export class DatabaseStorage implements IStorage {
   }
   
   async calculateCheckInStreak(clientId: string): Promise<number> {
+    const now = new Date();
+    
     const allCheckIns = await db
       .select({ createdAt: checkIns.createdAt })
       .from(checkIns)
-      .where(eq(checkIns.clientId, clientId))
+      .where(and(
+        eq(checkIns.clientId, clientId),
+        lte(checkIns.createdAt, now)
+      ))
       .orderBy(desc(checkIns.createdAt));
     
     if (allCheckIns.length === 0) return 0;
     
-    let streak = 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const checkInDaysSinceEpoch = new Set(
+      allCheckIns.map(ci => {
+        const d = new Date(ci.createdAt);
+        return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000);
+      })
+    );
     
-    for (let i = 0; i < allCheckIns.length; i++) {
-      const checkInDate = new Date(allCheckIns[i].createdAt);
-      checkInDate.setHours(0, 0, 0, 0);
-      
-      const expectedDate = new Date(today);
-      expectedDate.setDate(today.getDate() - i);
-      
-      if (checkInDate.getTime() === expectedDate.getTime()) {
-        streak++;
-      } else if (i === 0 && checkInDate.getTime() === new Date(today).setDate(today.getDate() - 1)) {
-        continue;
-      } else {
-        break;
-      }
+    const nowUtc = new Date();
+    const todayDayNumber = Math.floor(Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate()) / 86400000);
+    const yesterdayDayNumber = todayDayNumber - 1;
+    
+    const hasCheckInToday = checkInDaysSinceEpoch.has(todayDayNumber);
+    const hasCheckInYesterday = checkInDaysSinceEpoch.has(yesterdayDayNumber);
+    
+    if (!hasCheckInToday && !hasCheckInYesterday) {
+      return 0;
+    }
+    
+    let streak = 0;
+    let currentDayNumber = hasCheckInToday ? todayDayNumber : yesterdayDayNumber;
+    
+    while (checkInDaysSinceEpoch.has(currentDayNumber)) {
+      streak++;
+      currentDayNumber--;
     }
     
     return streak;
@@ -1166,51 +1177,75 @@ export class DatabaseStorage implements IStorage {
     clientEngagement: Array<{ clientId: string; clientName: string; checkInCount: number }>;
     moodDistribution: { good: number; okay: number; low: number };
   }> {
-    const allClients = await this.getClientsByCoach(coachId);
-    const totalClients = allClients.length;
+    const [clientCount] = await db
+      .select({ count: count() })
+      .from(clients)
+      .where(eq(clients.coachId, coachId));
     
-    const allCheckIns = await db
-      .select()
+    const totalClients = Number(clientCount?.count ?? 0);
+    
+    const [checkInCount] = await db
+      .select({ count: count() })
       .from(checkIns)
       .where(eq(checkIns.coachId, coachId));
     
-    const totalCheckIns = allCheckIns.length;
+    const totalCheckIns = Number(checkInCount?.count ?? 0);
     
-    const moodDistribution = allCheckIns.reduce(
-      (acc, checkIn) => {
-        if (checkIn.mood >= 7) acc.good++;
-        else if (checkIn.mood >= 4) acc.okay++;
-        else acc.low++;
+    const moodStats = await db
+      .select({
+        mood: checkIns.mood,
+        count: count(),
+      })
+      .from(checkIns)
+      .where(eq(checkIns.coachId, coachId))
+      .groupBy(checkIns.mood);
+    
+    const moodDistribution = moodStats.reduce(
+      (acc, stat) => {
+        const moodValue = stat.mood;
+        const moodCount = Number(stat.count ?? 0);
+        if (moodValue >= 7) acc.good += moodCount;
+        else if (moodValue >= 4) acc.okay += moodCount;
+        else acc.low += moodCount;
         return acc;
       },
       { good: 0, okay: 0, low: 0 }
     );
     
-    const allGoals = await db
-      .select()
+    const goalStats = await db
+      .select({
+        total: count(),
+        completed: sql<string>`COUNT(CASE WHEN ${goals.completed} = true THEN 1 END)`,
+      })
       .from(goals)
       .where(eq(goals.coachId, coachId));
     
-    const completedGoals = allGoals.filter(g => g.completed).length;
-    const goalCompletionRate = allGoals.length > 0 ? (completedGoals / allGoals.length) * 100 : 0;
+    const totalGoals = Number(goalStats[0]?.total ?? 0);
+    const completedGoals = Number(goalStats[0]?.completed ?? 0);
+    const goalCompletionRate = totalGoals > 0 ? (completedGoals / totalGoals) * 100 : 0;
     
-    const clientEngagement = await Promise.all(
-      allClients.map(async (client) => {
-        const clientCheckIns = await db
-          .select()
-          .from(checkIns)
-          .where(eq(checkIns.clientId, client.id));
-        
-        const user = await this.getUser(client.userId);
-        const clientName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unknown' : 'Unknown';
-        
-        return {
-          clientId: client.id,
-          clientName,
-          checkInCount: clientCheckIns.length,
-        };
+    const engagementData = await db
+      .select({
+        clientId: clients.id,
+        userId: clients.userId,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        checkInCount: count(checkIns.id),
       })
-    );
+      .from(clients)
+      .innerJoin(users, eq(clients.userId, users.id))
+      .leftJoin(checkIns, and(
+        eq(checkIns.clientId, clients.id),
+        eq(checkIns.coachId, coachId)
+      ))
+      .where(eq(clients.coachId, coachId))
+      .groupBy(clients.id, clients.userId, users.firstName, users.lastName);
+    
+    const clientEngagement = engagementData.map(row => ({
+      clientId: row.clientId,
+      clientName: `${row.firstName || ''} ${row.lastName || ''}`.trim() || 'Unknown',
+      checkInCount: Number(row.checkInCount ?? 0),
+    }));
     
     return {
       totalClients,
