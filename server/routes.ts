@@ -280,6 +280,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/coach/clients/:clientId/session-prep', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coach = await storage.getCoach(userId);
+      
+      if (!coach) {
+        return res.status(403).json({ message: "Coach profile not found" });
+      }
+
+      const { clientId } = req.params;
+      
+      const client = await storage.getClientById(clientId);
+      if (!client || client.coachId !== coach.id) {
+        return res.status(403).json({ message: "Unauthorized access to client data" });
+      }
+
+      const user = await storage.getUserById(client.userId);
+      if (!user) {
+        return res.status(404).json({ message: "Client user not found" });
+      }
+
+      const coachUser = await storage.getUserById(coach.userId);
+      if (!coachUser) {
+        return res.status(404).json({ message: "Coach user not found" });
+      }
+
+      const goals = await storage.getGoals(clientId);
+      const checkIns = await storage.getCheckIns(clientId);
+      const conversations = await storage.getCoachConversations(coach.id);
+      
+      const clientConversations = conversations.filter(c => c.clientUserId === client.userId);
+      
+      const recentMessages: Array<{ content: string; createdAt: Date; from: 'coach' | 'client' }> = [];
+      for (const conv of clientConversations) {
+        const messages = await storage.getConversationMessages(conv.conversationId);
+        recentMessages.push(...messages.map(m => ({
+          content: m.content,
+          createdAt: m.createdAt,
+          from: m.senderId === coachUser.id ? 'coach' as const : 'client' as const,
+        })));
+      }
+      recentMessages.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+      const exerciseAssignments = await storage.getExerciseAssignments(clientId);
+      const exerciseCompletionRate = exerciseAssignments.length > 0
+        ? exerciseAssignments.filter(a => a.status === 'completed').length / exerciseAssignments.length
+        : undefined;
+
+      const prepData: import('./ai').SessionPrepData = {
+        clientName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Client',
+        goals: goals.map(g => ({
+          title: g.title,
+          description: g.description,
+          status: g.status,
+          progress: g.progress,
+          priority: g.priority,
+        })),
+        checkIns: checkIns.map(c => ({
+          date: c.date,
+          mood: c.mood,
+          energy: c.energy,
+          focus: c.focus,
+          progressNotes: c.progressNotes,
+          challenges: c.challenges,
+          gratitude: c.gratitude,
+        })),
+        recentMessages: recentMessages.slice(0, 20),
+        exerciseCompletionRate,
+      };
+
+      const insights = await import('./ai').then(m => m.generateSessionPrepInsights(prepData));
+      
+      res.json(insights);
+    } catch (error) {
+      console.error("Error generating session prep:", error);
+      res.status(500).json({ message: "Failed to generate session prep insights" });
+    }
+  });
+
   app.get('/api/client/overview', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
