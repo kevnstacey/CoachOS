@@ -155,28 +155,30 @@ export default function ExerciseLibrarySection() {
   };
 
   const handleGetUploadParameters = async () => {
-    const response = await apiRequest('/api/objects/upload', 'POST');
+    const response = await apiRequest('POST', '/api/objects/upload');
+    const data = await response.json();
     return {
       method: 'PUT' as const,
-      url: response.uploadURL,
+      url: data.uploadURL,
     };
   };
 
   const handleUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
     for (const file of result.successful) {
       try {
-        const response = await apiRequest('/api/attachments', 'PUT', {
+        const response = await apiRequest('PUT', '/api/attachments', {
           fileURL: file.uploadURL,
           fileName: file.name,
           fileSize: file.size,
           fileType: file.type,
         });
+        const data = await response.json();
         
         setAttachments(prev => [...prev, {
-          fileName: response.fileName,
-          fileUrl: response.objectPath,
-          fileSize: response.fileSize,
-          fileType: response.fileType,
+          fileName: data.fileName,
+          fileUrl: data.objectPath,
+          fileSize: data.fileSize,
+          fileType: data.fileType,
         }]);
 
         toast({
