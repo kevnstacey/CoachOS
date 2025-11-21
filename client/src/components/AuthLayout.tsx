@@ -13,12 +13,10 @@ export default function AuthLayout() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Login triggered', { email, password });
   };
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Signup triggered', { name, email, password });
   };
 
   return (
