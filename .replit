@@ -76,3 +76,6 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_object_storage:1.0.0", "javascript_websocket:1.0.0", "javascript_database:1.0.0", "javascript_gemini:1.0.0"]
+
+[objectStorage]
+defaultBucketID = "replit-objstore-6b0bfb02-3d2d-4d82-b188-12407eafbba1"
